@@ -227,3 +227,14 @@ render();
 // 자정·주가 바뀌는 것을 반영
 setInterval(render, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+
+// ---------- 오프라인 (서비스 워커) ----------
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => { /* 오프라인 미지원 환경 */ });
+  });
+}
+// 기록이 이 기기에만 있으므로, 브라우저가 저장 공간을 정리할 때 지우지 않도록 요청
+if (navigator.storage && navigator.storage.persist) {
+  navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {});
+}
