@@ -10,12 +10,33 @@
 - 이번 주 기록 수정·삭제, 지난 주 기록은 잠금
 - 지난 8주 달성 여부와 연속 달성 주 수
 
+## 기능 (2단계: 휴대폰에 올리기)
+- 홈 화면에 설치되는 PWA (앱 아이콘, 주소창 없는 전체 화면)
+- 서비스 워커로 오프라인 동작: 한 번 열어 두면 인터넷 없이도 기록 가능
+- `main`에 push하면 GitHub Actions가 GitHub Pages에 자동 배포
+
 전체 설계와 다음 단계는 [docs/PRD.md](docs/PRD.md)를 참고하세요.
 
 데이터는 브라우저 `localStorage`에만 저장됩니다(서버 없음).
 
-## 실행
-빌드 과정 없이 `index.html`을 브라우저로 열면 됩니다. 로컬 서버로 띄우려면:
+## 배포 (GitHub Pages)
+처음 한 번만 저장소 **Settings → Pages → Build and deployment → Source**를 **GitHub Actions**로 바꿉니다.
+그다음부터는 `main`에 push(또는 PR 병합)할 때마다 `.github/workflows/pages.yml`이 배포합니다.
+Actions 탭에서 `Deploy to GitHub Pages`를 수동 실행할 수도 있습니다.
+
+주소: https://datdere.github.io/3hrs/
+
+배포할 때마다 서비스 워커의 캐시 이름이 커밋 해시로 바뀝니다. 폰에서는 배포 후 **첫 실행 때 새 버전을 받아 두고, 그다음 실행부터** 새 버전이 보입니다.
+
+## 휴대폰에 설치
+- **iPhone (Safari)**: 주소를 열고 공유 버튼 → **홈 화면에 추가**
+- **Android (Chrome)**: 주소를 열고 메뉴 → **앱 설치** (또는 홈 화면에 추가)
+
+> iPhone에서는 홈 화면 앱과 Safari 탭의 저장 공간이 서로 다릅니다. 설치한 뒤에는 **홈 화면 아이콘으로 연 앱에서만** 기록하세요.
+> 기록은 이 기기에만 있으므로, 앱을 지우거나 브라우저 데이터를 지우면 사라집니다(백업 기능은 4단계).
+
+## 로컬 실행
+빌드 과정 없이 `index.html`을 브라우저로 열면 됩니다. 서비스 워커(오프라인)까지 확인하려면 로컬 서버로 띄웁니다:
 
 ```bash
 python3 -m http.server 8000
