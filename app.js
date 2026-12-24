@@ -47,10 +47,14 @@ function changed(id) { markPending(id); persist(); render(); onLocalChange(); }
 // 분류(왜)와 활동(무엇)은 따로 고른다. 기록에는 tagId = '분류 id:활동 이름'으로 남긴다 (둘 다 없으면 null).
 // 분류 이름은 여기서만 바꾸면 된다. id는 저장된 기록이 쓰므로 바꾸지 않는다.
 const CATEGORIES = [
-  { id: 'body', name: 'Body', hint: '몸' },
-  { id: 'mind', name: 'Mind', hint: '마음' },
-  { id: 'joy', name: 'Joy', hint: '즐거움' },
-  { id: 'craft', name: 'Craft', hint: '성장' },
+  { id: 'body', name: 'Body', hint: '몸',
+    doodle: 'M2 27c6 4 13-1 15-9 2-9-8-10-8-1 0 10 12 12 17 3 4-8-4-13-6-5-2 9 8 15 18 8' },
+  { id: 'mind', name: 'Mind', hint: '마음',
+    doodle: 'M19 22c0-4 6-4 7 0 1 6-8 8-12 3-5-7 2-15 10-14 9 1 13 11 8 18-6 7-18 6-23-2C4 18 8 7 18 4c4-1 8-1 11 1' },
+  { id: 'joy', name: 'Joy', hint: '즐거움',
+    doodle: 'M17.3 15.2C8.6 -1.5 35.7 3.1 23.8 16.0C37.1 3.1 41.5 31.9 24.8 22.8C41.5 33.1 17.6 43.4 19.3 25.5C16.7 43.0 -1.2 24.4 14.6 21.0C-4.9 24.1 6.9 -2.5 17.3 15.2' },
+  { id: 'craft', name: 'Craft', hint: '성장',
+    doodle: 'M20 38c2-7-1-12 0-19M20 24C11 25 5 20 4 11c10-1 16 4 16 13M20 19c-1-8 5-14 15-14 0 10-6 15-15 14' },
 ];
 const DEFAULT_ACTIVITIES = ['독서', '운동', '산책', '명상', '공부', '휴식'];
 const categoryName = id => (CATEGORIES.find(c => c.id === id) || { name: id }).name;
@@ -100,10 +104,11 @@ function thisWeek() {
   return { start, from: ymd(start), to: ymd(addDays(start, 6)) };
 }
 function inRange(e, from, to) { return e.date >= from && e.date <= to; }
-function weekMinutes(start) {
+function weekOf(start) {
   const from = ymd(start), to = ymd(addDays(start, 6));
-  return data.entries.filter(e => inRange(e, from, to)).reduce((s, e) => s + e.minutes, 0);
+  return data.entries.filter(e => inRange(e, from, to)).sort((a, b) => a.date.localeCompare(b.date));
 }
+function weekMinutes(start) { return weekOf(start).reduce((s, e) => s + e.minutes, 0); }
 // 이번 주(오늘까지)만 추가·수정 가능, 지난 주는 잠금
 function isEditableDate(date) {
   const { from } = thisWeek();
@@ -163,34 +168,156 @@ function ray(cx, cy, r1, r2, deg, cls) {
     class: cls,
   });
 }
-// 흐린 전체 햇살 위에, 채운 만큼 안쪽부터 켜지는 광선을 겹친다
-function makeSun(size, r1, r2) {
-  const count = GOAL_MIN / RAY_MIN, c = size / 2;
-  const svg = svgEl('svg', { viewBox: `0 0 ${size} ${size}`, 'aria-hidden': 'true' });
-  const lit = [];
-  for (let i = 0; i < count; i++) {
-    const deg = i * 360 / count;
-    lit.push(ray(c, c, r1, r2, deg, 'lit'));
-    lit[i].style.strokeDasharray = `${r2 - r1} ${2 * r2}`;
-    svg.append(ray(c, c, r1, r2, deg, 'ghost'), lit[i]);
+// 분류마다 하나씩 있는 손그림
+function doodle(cat, attrs = {}) {
+  const c = CATEGORIES.find(c => c.id === cat);
+  if (!c) return null;
+  const svg = svgEl('svg', { viewBox: '0 0 40 40', class: 'doodle', 'aria-hidden': 'true', ...attrs });
+  svg.append(svgEl('path', { d: c.doodle, pathLength: 1 }));
+  return svg;
+}
+// 기록 하나가 꽃잎 하나. 가운데 광선이 길고 양 끝이 짧으며, 오래 보낸 시간일수록 높이 솟는다.
+// t는 꽃잎 안의 위치(0~1), 결과는 광선 길이(0~1)
+const bud = i => (i % 6 === 0 ? .42 : .26); // 아직 채우지 않은 자리의 길이 (30분마다 조금 길게)
+function petalLen(t, minutes) {
+  const peak = .55 + .45 * Math.min(1, minutes / 120);
+  return .26 + (peak - .26) * Math.pow(Math.sin(Math.PI * t), .75);
+}
+// 기록들을 광선으로 펼친다. 목표까지는 36개, 넘기면 그만큼 광선이 늘어 촘촘해진다.
+function sunRays(entries) {
+  const total = entries.reduce((s, e) => s + e.minutes, 0);
+  const n = Math.min(72, Math.max(GOAL_MIN, total) / RAY_MIN | 0), per = Math.max(GOAL_MIN, total) / n;
+  const rays = [];
+  let k = 0, from = 0;
+  for (let i = 0; i < n; i++) {
+    const m = (i + .5) * per;
+    while (k < entries.length && m >= from + entries[k].minutes) from += entries[k++].minutes;
+    const e = entries[k];
+    rays.push({ deg: (i + .5) * 360 / n, petal: e ? k : -1, len: e ? petalLen((m - from) / e.minutes, e.minutes) : bud(i) });
   }
-  return { svg, lit, length: r2 - r1, minutes: 0 };
+  return rays;
 }
-function setSun(sun, minutes) {
-  // 바뀌는 광선만 차례로 켜지고(꺼지고) 나머지는 가만히 있는다
-  const last = sun.lit.length - 1;
-  const at = m => Math.min(last, Math.floor(m / RAY_MIN));
-  const from = at(sun.minutes);
-  sun.lit.forEach((line, i) => {
-    const part = Math.max(0, Math.min(1, minutes / RAY_MIN - i));
-    line.style.transitionDelay = `${Math.abs(i - from) * 25}ms`;
-    line.style.strokeDashoffset = sun.length * (1 - part);
-    line.style.visibility = part || i < sun.minutes / RAY_MIN ? 'visible' : 'hidden';
+function makeSun(entries, size, r1, r2) {
+  const svg = svgEl('svg', { viewBox: `0 0 ${size} ${size}`, 'aria-hidden': 'true' });
+  for (const r of sunRays(entries)) {
+    svg.append(ray(size / 2, size / 2, r1, r1 + (r2 - r1) * r.len, r.deg, r.petal < 0 ? 'ghost' : 'lit'));
+  }
+  return svg;
+}
+
+// 큰 햇살: 광선이 자라고, 손가락을 대면 그 꽃잎이 일어나며 무슨 시간이었는지 보여 준다
+const SUN = { size: 296, r1: 62, r2: 143 };
+const sunBox = $('sun'), sunSvg = svgEl('svg', { viewBox: `0 0 ${SUN.size} ${SUN.size}`, 'aria-hidden': 'true' });
+sunBox.prepend(sunSvg);
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let weekEntries = [], sunLines = [], sunTips = [], sunPick = null, sunDeg = 0, sunFrame = 0, sunLast = 0, pickTimer = 0;
+function drawSun() {
+  const rays = sunRays(weekEntries), first = !sunLines.length, now = performance.now();
+  while (sunLines.length > rays.length) sunLines.pop().el.remove();
+  rays.forEach((r, i) => {
+    let l = sunLines[i];
+    if (!l) {
+      l = sunLines[i] = { el: svgEl('line', {}), deg: r.deg, len: 0, op: 1, wait: first ? now + i * 18 : 0 };
+      sunSvg.append(l.el);
+    }
+    // 새로 켜진 광선은 차례로 자란다
+    if (!first && r.petal >= 0 && l.to?.petal < 0) l.wait = now + 25 * rays.slice(0, i).filter(x => x.petal === r.petal).length;
+    l.to = r;
+    l.el.setAttribute('class', r.petal < 0 ? 'ghost' : 'lit');
   });
-  sun.minutes = minutes;
+  // 꽃잎 끝에 분류 그림을 단다. 이미 있던 그림은 그대로 두어 새 그림만 그려진다
+  const old = new Map(sunTips.map(t => [t.key, t]));
+  sunTips = weekEntries.flatMap((e, k) => {
+    const cat = splitTag(e.tagId).cat, own = rays.flatMap((r, i) => (r.petal === k ? [i] : []));
+    if (own.length < 4) return []; // 짧은 꽃잎은 그림이 겹친다
+    const key = `${e.id} ${cat}`, el = old.get(key)?.el || doodle(cat, { width: 27, height: 27 });
+    if (!el) return [];
+    old.delete(key);
+    if (!el.parentNode) { el.style.animationDelay = first ? `${own[0] * 18 + 250}ms` : '.3s'; sunSvg.append(el); }
+    return [{ key, el, a: own[(own.length - 1) >> 1], b: own[own.length >> 1] }];
+  });
+  old.forEach(t => t.el.remove());
+  wakeSun();
 }
-const mainSun = makeSun(320, 68, 158);
-$('sun').prepend(mainSun.svg);
+function wakeSun() { if (!sunFrame) { sunLast = performance.now(); sunFrame = requestAnimationFrame(stepSun); } }
+function stepSun(now) {
+  const ease = still.matches ? 1 : 1 - Math.exp(-(now - sunLast) / 95), c = SUN.size / 2;
+  sunLast = now;
+  let moving = false;
+  for (const l of sunLines) {
+    if (now < l.wait && !still.matches) { moving = true; continue; }
+    let len = l.to.len, op = 1;
+    if (sunPick !== null) {
+      const on = l.to.petal === sunPick;
+      op = on ? 1 : .28;
+      // 손가락 가까운 광선일수록 더 길어진다
+      const gap = Math.abs((l.to.deg - sunDeg + 540) % 360 - 180);
+      len = (on ? len * 1.05 : len * .9) + .1 * Math.exp(-gap * gap / 260);
+    }
+    for (const [key, to] of [['deg', l.to.deg], ['len', len], ['op', op]]) {
+      l[key] += (to - l[key]) * ease;
+      if (Math.abs(to - l[key]) > .002) moving = true; else l[key] = to;
+    }
+    const a = l.deg * Math.PI / 180, x = Math.sin(a), y = -Math.cos(a), r = SUN.r1 + (SUN.r2 - SUN.r1) * l.len;
+    l.el.setAttribute('x1', (c + SUN.r1 * x).toFixed(2)); l.el.setAttribute('y1', (c + SUN.r1 * y).toFixed(2));
+    l.el.setAttribute('x2', (c + r * x).toFixed(2)); l.el.setAttribute('y2', (c + r * y).toFixed(2));
+    l.el.style.opacity = l.op;
+  }
+  // 그림은 가운데 광선 끝에 얹혀 함께 움직인다
+  for (const t of sunTips) {
+    const p = sunLines[t.a], q = sunLines[t.b], a = (p.deg + q.deg) / 2 * Math.PI / 180;
+    const r = SUN.r1 + (SUN.r2 - SUN.r1) * Math.max(p.len, q.len) + 17;
+    t.el.setAttribute('x', (c + r * Math.sin(a) - 13.5).toFixed(2));
+    t.el.setAttribute('y', (c - r * Math.cos(a) - 13.5).toFixed(2));
+    t.el.style.opacity = p.op;
+  }
+  sunFrame = moving ? requestAnimationFrame(stepSun) : 0;
+}
+// 가운데 글자: 평소에는 이번 주 합계, 고르고 있을 때는 그 기록
+function drawSunText() {
+  const done = weekEntries.reduce((s, e) => s + e.minutes, 0), e = weekEntries[sunPick];
+  let big = fmtMin(done), small = `/ ${fmtMin(GOAL_MIN)}`;
+  if (e) {
+    const { cat, act } = splitTag(e.tagId);
+    big = fmtMin(e.minutes);
+    small = `${DOW[parseYmd(e.date).getDay()]}요일 ${act || (cat && categoryName(cat)) || ''}`;
+  } else if (sunPick === -1) { big = fmtMin(GOAL_MIN - done); small = '남았어요'; }
+  $('done-text').textContent = big;
+  $('goal-text').textContent = small;
+}
+function pickPetal(petal, deg = sunDeg) {
+  clearTimeout(pickTimer);
+  sunDeg = deg;
+  if (petal !== sunPick) { sunPick = petal; drawSunText(); }
+  wakeSun();
+}
+function pointSun(ev) {
+  const box = sunSvg.getBoundingClientRect(), x = ev.clientX - box.left - box.width / 2, y = ev.clientY - box.top - box.height / 2;
+  const deg = (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360, far = Math.hypot(x, y) / box.width * SUN.size;
+  if (far < SUN.r1 * .6 || far > SUN.r2 + 24) return null;
+  return { deg, petal: sunLines[Math.min(sunLines.length - 1, Math.floor(deg / 360 * sunLines.length))].to.petal };
+}
+// 세로로 밀면 화면이 스크롤되고(touch-action), 누르거나 옆으로 훑으면 꽃잎을 고른다
+let touch = null;
+const letGo = () => { pickTimer = setTimeout(() => pickPetal(null), 2500); };
+sunBox.onpointerdown = ev => { touch = { x: ev.clientX, y: ev.clientY, moved: false, was: sunPick }; };
+sunBox.onpointermove = ev => {
+  if (ev.pointerType !== 'mouse') {
+    if (!touch || !touch.moved && Math.hypot(ev.clientX - touch.x, ev.clientY - touch.y) < 6) return;
+    touch.moved = true;
+  }
+  const at = pointSun(ev);
+  if (at) pickPetal(at.petal, at.deg); else if (ev.pointerType === 'mouse') pickPetal(null);
+};
+sunBox.onpointerup = ev => {
+  if (ev.pointerType === 'mouse' || !touch) return;
+  const at = pointSun(ev);
+  if (!touch.moved) pickPetal(at && at.petal !== touch.was ? at.petal : null, at ? at.deg : sunDeg);
+  touch = null;
+  if (sunPick !== null) letGo();
+};
+sunBox.onpointercancel = () => { touch = null; pickPetal(null); };
+sunBox.onpointerleave = ev => { if (ev.pointerType === 'mouse') pickPetal(null); };
 
 // ---------- 렌더 ----------
 // 목표를 채운 주에는 바탕이 햇빛 색으로 바뀐다 (상태 표시줄 색도 함께)
@@ -230,11 +357,12 @@ function render() {
 
   const done = weekMinutes(start);
   const pct = Math.min(100, Math.round((done / GOAL_MIN) * 100));
-  setSun(mainSun, done);
+  weekEntries = weekOf(start);
+  pickPetal(null);
+  drawSun();
+  drawSunText();
   $('sun').setAttribute('aria-valuenow', pct);
   $('sun').setAttribute('aria-valuetext', `${fmtMin(GOAL_MIN)} 중 ${fmtMin(done)}`);
-  $('done-text').textContent = fmtMin(done);
-  $('goal-text').textContent = `/ ${fmtMin(GOAL_MIN)}`;
   setSunny(done >= GOAL_MIN);
 
   if (done >= GOAL_MIN) {
@@ -283,13 +411,12 @@ function render() {
     if (counting) { if (ok) streak++; else counting = false; }
     const we = addDays(ws, 6);
     const li = document.createElement('li');
-    const sun = makeSun(80, 13, 38);
-    setSun(sun, m);
+    const sun = makeSun(weekOf(ws), 80, 13, 38);
     const range = document.createElement('span');
     range.textContent = `${fmtShort(ws)}–${we.getMonth() === ws.getMonth() ? we.getDate() : fmtShort(we)}`;
     const total = document.createElement('span');
     total.textContent = ok ? `✓ ${fmtMin(m)}` : fmtMin(m);
-    li.append(sun.svg, range, total);
+    li.append(sun, range, total);
     hist.append(li);
   }
   $('streak').textContent = streak ? `연속 ${streak}주 달성 중` : '지난주까지 연속 달성 기록이 없어요.';
@@ -339,7 +466,7 @@ function renderStats() {
       row.dataset.key = k;
       row.setAttribute('aria-pressed', filter[key] === k);
       const label = document.createElement('span');
-      label.textContent = name[key](k);
+      label.append(...[key === 'cat' && doodle(k), name[key](k)].filter(Boolean));
       const bar = document.createElement('i');
       bar.style.setProperty('--w', m / max);
       const value = document.createElement('span');
@@ -374,14 +501,14 @@ $('stats-reset').onclick = () => { filter.cat = filter.act = null; notesShown = 
 $('notes-more').onclick = () => { notesShown += 20; renderStats(); };
 
 // ---------- 빠른 입력 ----------
-// 버튼 그림은 이 버튼으로 켜지는 광선 수만큼 떠오른 해
+// 버튼 그림은 이 버튼으로 피어날 꽃잎
 function makeSunrise(minutes) {
   const n = minutes / RAY_MIN, step = 360 * RAY_MIN / GOAL_MIN;
-  // 그림이 카드 가운데 오도록, 가장 낮은 광선 끝까지만 높이를 잡는다
-  const low = -Math.cos((n - 1) / 2 * step * Math.PI / 180);
-  const height = 50 + low * (low > 0 ? 48 : 15);
-  const svg = svgEl('svg', { viewBox: `0 0 100 ${height.toFixed(1)}`, 'aria-hidden': 'true' });
-  for (let i = 0; i < n; i++) svg.append(ray(50, 50, 15, 48, (i - (n - 1) / 2) * step, 'lit'));
+  const rays = Array.from({ length: n }, (_, i) => ({ deg: (i - (n - 1) / 2) * step, r: 15 + 33 * petalLen((i + .5) / n, minutes) }));
+  // 그림이 카드 가운데 오도록 광선이 닿는 높이만 잡는다
+  const ys = rays.flatMap(({ deg, r }) => [15, r].map(d => -Math.cos(deg * Math.PI / 180) * d));
+  const top = Math.min(...ys), svg = svgEl('svg', { viewBox: `-44 ${top.toFixed(1)} 88 ${(Math.max(...ys) - top).toFixed(1)}`, 'aria-hidden': 'true' });
+  for (const { deg, r } of rays) svg.append(ray(0, 0, 15, r, deg, 'lit'));
   return svg;
 }
 document.querySelectorAll('.quick-btn').forEach(btn => {
@@ -440,6 +567,7 @@ function renderPicker() {
     });
     const hint = document.createElement('small');
     hint.textContent = c.hint;
+    b.prepend(doodle(c.id));
     b.append(hint);
     return b;
   }));
