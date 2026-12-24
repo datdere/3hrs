@@ -171,7 +171,7 @@ function renderSync() {
     text = '맞추는 중…';
   } else {
     const t = new Date(data.syncedAt);
-    text = `클라우드에 저장됨 · ${fmtShort(t)} ${pad(t.getHours())}:${pad(t.getMinutes())}`;
+    text = `${fmtShort(t)} ${pad(t.getHours())}:${pad(t.getMinutes())} 클라우드에 저장됨`;
   }
   if ($('sync-text').textContent !== text) $('sync-text').textContent = text;
 }

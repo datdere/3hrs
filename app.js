@@ -50,7 +50,7 @@ const CATEGORIES = [
   { id: 'body', name: 'Body', hint: '몸' },
   { id: 'mind', name: 'Mind', hint: '마음' },
   { id: 'joy', name: 'Joy', hint: '즐거움' },
-  { id: 'craft', name: 'Craft', hint: '일·성장' },
+  { id: 'craft', name: 'Craft', hint: '성장' },
 ];
 const DEFAULT_ACTIVITIES = ['독서', '운동', '산책', '명상', '공부', '휴식'];
 const categoryName = id => (CATEGORIES.find(c => c.id === id) || { name: id }).name;
@@ -202,12 +202,20 @@ function setSunny(on) {
     if (matchMedia(m.media).matches) m.content = bg;
   });
 }
-// '12/24(목) · 30분 · 독서 · Mind'와 그 아래 한마디
+// 여러 항목을 구분점 없이 여백으로 나눠 놓는다
+function spaced(parts) {
+  return parts.filter(Boolean).flatMap(text => {
+    const s = document.createElement('span');
+    s.className = 'part';
+    s.textContent = text;
+    return [s, ' '];
+  });
+}
+// '12/24(목)  30분  독서  Mind'와 그 아래 한마디
 function entryLabel(e) {
   const d = parseYmd(e.date), { cat, act } = splitTag(e.tagId);
   const label = document.createElement('span');
-  label.textContent = [`${fmtShort(d)}(${DOW[d.getDay()]})`, fmtMin(e.minutes), act, cat && categoryName(cat)]
-    .filter(Boolean).join(' · ');
+  label.append(...spaced([`${fmtShort(d)}(${DOW[d.getDay()]})`, fmtMin(e.minutes), act, cat && categoryName(cat)]));
   if (e.note) {
     const note = document.createElement('q');
     note.textContent = e.note;
@@ -236,8 +244,8 @@ function render() {
     const daysLeft = 7 - ((now.getDay() + 6) % 7); // 오늘 포함
     const perDay = Math.ceil(remaining / daysLeft / 5) * 5;
     $('pace').textContent = daysLeft === 1
-      ? `${fmtMin(remaining)} 남음 · 오늘이 이번 주 마지막 날이에요`
-      : `${fmtMin(remaining)} 남음 · 남은 ${daysLeft}일 동안 하루 ${fmtMin(perDay)}`;
+      ? `${fmtMin(remaining)} 남음, 오늘이 이번 주 마지막 날이에요`
+      : `${fmtMin(remaining)} 남음, ${daysLeft}일 동안 하루 ${fmtMin(perDay)}씩`;
   }
 
   // 이번 주 기록
@@ -308,7 +316,7 @@ function renderStats() {
     b.setAttribute('aria-pressed', b.dataset.period === filter.period);
   });
   const picked = ['act', 'cat'].filter(k => filter[k] !== null);
-  $('stats-label').textContent = picked.length ? picked.map(k => name[k](filter[k])).join(' · ') : '모든 시간';
+  $('stats-label').replaceChildren(...spaced(picked.length ? picked.map(k => name[k](filter[k])) : ['모든 시간']));
   $('stats-total').textContent = fmtMin(sum(tagged.filter(t => match(t, 'cat') && match(t, 'act'))));
   $('stats-reset').hidden = !picked.length;
 

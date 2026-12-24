@@ -91,6 +91,8 @@ q { display: block; margin-top: 2px; quotes: none; white-space: pre-line; overfl
 h3 { margin: 28px 0 16px; font-size: 1em; font-weight: 400; }
 #notes li { padding: 12px 0; text-align: left; }
 
+.part { white-space: nowrap; }
+.part:not(:last-of-type) { margin-right: .55em; }
 #streak { margin-bottom: 28px; }
 #sync-text { text-wrap: balance; }
 #sync-btn { margin-top: 12px; }
