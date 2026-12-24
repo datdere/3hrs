@@ -91,12 +91,29 @@ async function pull(token) {
   }
 }
 
+// 활동 버튼 목록은 계정 정보(user_metadata)에 둔다. 목록 전체를 나중에 올린 쪽이 남는다.
+async function syncActivities(token, firstLogin) {
+  const user = await (await request('/auth/v1/user', { token })).json();
+  const remote = user.user_metadata && user.user_metadata.activities;
+  if (Array.isArray(remote)) {
+    if (!data.activitiesPending) { data.activities = remote; return; }
+    // 이 계정으로 처음 로그인: 이 기기에서 만든 활동을 서버 목록에 보탠다
+    if (firstLogin) data.activities = [...new Set([...remote, ...data.activities])];
+  }
+  const sent = data.activitiesPending;
+  if (!sent) return;
+  await request('/auth/v1/user', { token, method: 'PUT', body: { data: { activities: data.activities } } });
+  if (data.activitiesPending === sent) delete data.activitiesPending;
+}
+
 let syncing = null, again = false, syncTimer = null, state = 'idle';
 async function syncOnce() {
   const s = await freshSession();
-  if (data.syncUser !== s.userId) {
+  const firstLogin = data.syncUser !== s.userId;
+  if (firstLogin) {
     // 이 계정으로 처음 로그인: 이 기기에 있던 기록을 모두 올린다
     for (const e of data.entries) markPending(e.id);
+    if (data.activities) data.activitiesPending = newId();
     data.syncUser = s.userId;
     persist();
   }
@@ -108,8 +125,10 @@ async function syncOnce() {
   data.entries = rows.filter(r => !pending[r.id])
     .map(r => ({ id: r.id, date: r.date, minutes: r.minutes, tagId: r.tag_id }))
     .concat(data.entries.filter(e => pending[e.id]));
-  data.syncedAt = Date.now();
   persist(); render();
+  await syncActivities(s.access, firstLogin);
+  data.syncedAt = Date.now();
+  persist();
 }
 function sync() {
   if (!syncEnabled || !readJSON(SESSION_KEY)) return Promise.resolve();

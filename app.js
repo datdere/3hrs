@@ -7,7 +7,8 @@ const LEGACY_TIMER = 'my3hr.timerStart';
 
 // ---------- 저장 ----------
 // data = { version: 1, entries: [{ id, date: 'YYYY-MM-DD', minutes, tagId }],
-//          pending: { 아직 클라우드에 안 올린 기록 id: 변경 번호 }, syncUser, syncedAt }
+//          pending: { 아직 클라우드에 안 올린 기록 id: 변경 번호 }, syncUser, syncedAt,
+//          activities: [활동 버튼 이름] (고친 적 없으면 없음), activitiesPending: 변경 번호 }
 function readJSON(key) {
   try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch { return null; }
 }
@@ -42,6 +43,42 @@ let onLocalChange = () => {};
 function markPending(id) { data.pending[id] = newId(); }
 function changed(id) { markPending(id); persist(); render(); onLocalChange(); }
 
+// ---------- 분류와 활동 ----------
+// 분류(왜)와 활동(무엇)은 따로 고른다. 기록에는 tagId = '분류 id:활동 이름'으로 남긴다 (둘 다 없으면 null).
+// 분류 이름은 여기서만 바꾸면 된다. id는 저장된 기록이 쓰므로 바꾸지 않는다.
+const CATEGORIES = [
+  { id: 'body', name: 'Body', hint: '몸' },
+  { id: 'mind', name: 'Mind', hint: '마음' },
+  { id: 'joy', name: 'Joy', hint: '즐거움' },
+  { id: 'craft', name: 'Craft', hint: '일·성장' },
+];
+const DEFAULT_ACTIVITIES = ['독서', '운동', '산책', '명상', '공부', '휴식'];
+const categoryName = id => (CATEGORIES.find(c => c.id === id) || { name: id }).name;
+function splitTag(tagId) {
+  if (!tagId) return { cat: '', act: '' };
+  const i = tagId.indexOf(':');
+  return i < 0 ? { cat: '', act: tagId } : { cat: tagId.slice(0, i), act: tagId.slice(i + 1) };
+}
+const joinTag = (cat, act) => (cat || act ? `${cat}:${act}` : null);
+const cleanName = s => s.trim().replace(/\s+/g, ' ');
+
+const activities = () => data.activities || DEFAULT_ACTIVITIES;
+function setActivities(list) {
+  data.activities = list;
+  data.activitiesPending = newId();
+  persist(); onLocalChange();
+}
+function addActivity(name) {
+  if (name && !activities().includes(name)) setActivities([...activities(), name]);
+}
+// 이 활동에 가장 최근에 고른 분류
+function lastCategoryOf(act) {
+  const same = data.entries.map((e, i) => ({ date: e.date, i, ...splitTag(e.tagId) }))
+    .filter(t => t.act === act && t.cat)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.i - a.i);
+  return same.length ? same[0].cat : '';
+}
+
 // ---------- 날짜 (월요일 시작) ----------
 const pad = n => String(n).padStart(2, '0');
 function ymd(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
@@ -74,16 +111,16 @@ function isEditableDate(date) {
 }
 
 // ---------- 기록 조작 ----------
-function addEntry(date, minutes) {
-  const e = { id: newId(), date, minutes, tagId: null };
+function addEntry(date, minutes, tagId = null) {
+  const e = { id: newId(), date, minutes, tagId };
   data.entries.push(e);
   changed(e.id);
   return e;
 }
-function updateEntry(id, date, minutes) {
+function updateEntry(id, date, minutes, tagId) {
   const e = data.entries.find(x => x.id === id);
   if (!e || !isEditableDate(e.date)) return;
-  e.date = date; e.minutes = minutes;
+  e.date = date; e.minutes = minutes; e.tagId = tagId;
   changed(id);
 }
 function removeEntry(id) {
@@ -202,7 +239,9 @@ function render() {
     btn.type = 'button';
     btn.className = 'entry';
     const label = document.createElement('span');
-    label.textContent = `${fmtShort(d)}(${DOW[d.getDay()]}) · ${fmtMin(e.minutes)}`;
+    const { cat, act } = splitTag(e.tagId);
+    label.textContent = [`${fmtShort(d)}(${DOW[d.getDay()]})`, fmtMin(e.minutes), act, cat && categoryName(cat)]
+      .filter(Boolean).join(' · ');
     const hint = document.createElement('span');
     hint.className = 'voice';
     hint.textContent = '수정';
@@ -213,6 +252,8 @@ function render() {
   }
   list.hidden = week.length === 0;
   $('entries-empty').hidden = week.length > 0;
+
+  renderStats();
 
   // 지난 8주 (잠금, 보기 전용)
   const hist = $('history');
@@ -237,6 +278,68 @@ function render() {
   $('streak').textContent = streak ? `연속 ${streak}주 달성 중` : '지난주까지 연속 달성 기록이 없어요.';
 }
 
+// ---------- 어디에 썼나 (분류·활동으로 걸러 보기) ----------
+// filter의 값이 null이면 거르지 않음, ''이면 고르지 않은 기록만
+const filter = { period: 'week', cat: null, act: null };
+function periodEntries() {
+  if (filter.period === 'all') return data.entries;
+  const { start, to } = thisWeek();
+  const from = ymd(filter.period === 'month' ? addDays(start, -21) : start);
+  return data.entries.filter(e => inRange(e, from, to));
+}
+function renderStats() {
+  const tagged = periodEntries().map(e => ({ minutes: e.minutes, ...splitTag(e.tagId) }));
+  const match = (t, key) => filter[key] === null || t[key] === filter[key];
+  const sum = list => list.reduce((s, t) => s + t.minutes, 0);
+  const name = { cat: id => (id ? categoryName(id) : '분류 없음'), act: a => a || '활동 없음' };
+
+  document.querySelectorAll('#periods button').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.period === filter.period);
+  });
+  const picked = ['act', 'cat'].filter(k => filter[k] !== null);
+  $('stats-label').textContent = picked.length ? picked.map(k => name[k](filter[k])).join(' · ') : '모든 시간';
+  $('stats-total').textContent = fmtMin(sum(tagged.filter(t => match(t, 'cat') && match(t, 'act'))));
+  $('stats-reset').hidden = !picked.length;
+
+  // 한쪽을 고르면 다른 쪽 막대는 그 안에서 나뉜 시간을 보여 준다
+  const draw = (key, other, keys) => {
+    const rows = tagged.filter(t => match(t, other));
+    const mins = new Map(keys.map(k => [k, 0]));
+    for (const t of rows) mins.set(t[key], (mins.get(t[key]) || 0) + t.minutes);
+    if (filter[key] !== null && !mins.has(filter[key])) mins.set(filter[key], 0);
+    let list = [...mins];
+    if (key === 'act') list.sort((a, b) => !a[0] - !b[0] || b[1] - a[1]);
+    else list = list.filter(([k, m]) => k || m || filter.cat === '').sort((a, b) => !a[0] - !b[0]);
+    const max = Math.max(1, ...mins.values());
+    const box = $(`stats-${key}`);
+    const focused = box.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+    box.replaceChildren(...list.map(([k, m]) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'stat';
+      row.dataset.key = k;
+      row.setAttribute('aria-pressed', filter[key] === k);
+      const label = document.createElement('span');
+      label.textContent = name[key](k);
+      const bar = document.createElement('i');
+      bar.style.setProperty('--w', m / max);
+      const value = document.createElement('span');
+      value.textContent = fmtMin(m);
+      row.append(label, bar, value);
+      row.onclick = () => { filter[key] = filter[key] === k ? null : k; renderStats(); };
+      return row;
+    }));
+    if (focused !== null) [...box.children].find(r => r.dataset.key === focused)?.focus();
+    box.parentElement.hidden = !list.length;
+  };
+  draw('cat', 'act', CATEGORIES.map(c => c.id));
+  draw('act', 'cat', []);
+}
+document.querySelectorAll('#periods button').forEach(b => {
+  b.onclick = () => { filter.period = b.dataset.period; renderStats(); };
+});
+$('stats-reset').onclick = () => { filter.cat = filter.act = null; renderStats(); };
+
 // ---------- 빠른 입력 ----------
 // 버튼 그림은 이 버튼으로 켜지는 광선 수만큼 떠오른 해
 function makeSunrise(minutes) {
@@ -252,30 +355,119 @@ document.querySelectorAll('.quick-btn').forEach(btn => {
   btn.append(makeSunrise(Number(btn.dataset.min)));
   btn.onclick = () => {
     const minutes = Number(btn.dataset.min);
-    const e = addEntry(ymd(new Date()), minutes);
-    toast(`${fmtMin(minutes)} 기록했어요`, () => removeEntry(e.id));
+    // 먼저 기록하고, 무엇을 했는지는 이어서 묻는다 (건너뛰어도 기록은 남는다)
+    openEditor(addEntry(ymd(new Date()), minutes), true);
   };
 });
 
-// ---------- 직접 입력 / 수정 다이얼로그 ----------
-let editingId = null;
-function openEditor(entry) {
-  const { from } = thisWeek();
-  const today = ymd(new Date());
+// ---------- 분류·활동 고르기 ----------
+const pick = { cat: '', act: '', catTouched: false, typing: false, editing: false };
+function chip(text, pressed, onclick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'chip';
+  b.textContent = text;
+  if (pressed !== null) b.setAttribute('aria-pressed', pressed);
+  b.onclick = onclick;
+  return b;
+}
+function renderPicker() {
+  // 목록에서 뺀 활동이라도 이 기록에 붙어 있으면 보여 준다
+  const names = activities().includes(pick.act) || !pick.act || pick.editing ? activities() : [...activities(), pick.act];
+  const chips = names.map(a => {
+    if (!pick.editing) {
+      return chip(a, !pick.typing && pick.act === a, () => {
+        pick.act = pick.act === a && !pick.typing ? '' : a;
+        pick.typing = false;
+        if (!pick.catTouched) pick.cat = pick.act ? lastCategoryOf(pick.act) : '';
+        renderPicker();
+      });
+    }
+    const b = chip(`${a} ×`, null, () => { setActivities(activities().filter(x => x !== a)); renderPicker(); });
+    b.setAttribute('aria-label', `${a} 버튼 빼기`);
+    return b;
+  });
+  if (!pick.editing) {
+    chips.push(chip('+ 직접 입력', pick.typing, () => {
+      pick.typing = !pick.typing;
+      renderPicker();
+      if (pick.typing) $('act-input').focus();
+    }));
+  }
+  $('act-chips').replaceChildren(...chips);
+  $('act-new').hidden = !pick.typing && !pick.editing;
+  $('act-add').hidden = !pick.editing;
+  $('act-hint').hidden = !pick.editing;
+  $('act-edit').textContent = pick.editing ? '편집 끝내기' : '활동 편집';
+  $('cat-chips').replaceChildren(...CATEGORIES.map(c => {
+    const b = chip(c.name, pick.cat === c.id, () => {
+      pick.cat = pick.cat === c.id ? '' : c.id;
+      pick.catTouched = true;
+      renderPicker();
+    });
+    const hint = document.createElement('small');
+    hint.textContent = c.hint;
+    b.append(hint);
+    return b;
+  }));
+}
+function addTyped() {
+  const name = cleanName($('act-input').value);
+  $('act-input').value = '';
+  addActivity(name);
+  return name;
+}
+$('act-add').onclick = () => { addTyped(); renderPicker(); $('act-input').focus(); };
+$('act-input').onkeydown = ev => {
+  // 편집 중 Enter는 저장이 아니라 추가 (한글 조합 중 Enter는 무시)
+  if (ev.key === 'Enter' && pick.editing) { ev.preventDefault(); if (!ev.isComposing) $('act-add').click(); }
+};
+$('act-edit').onclick = () => {
+  if (pick.editing) addTyped();
+  pick.editing = !pick.editing;
+  pick.typing = false;
+  $('act-input').value = '';
+  renderPicker();
+};
+
+// ---------- 기록 다이얼로그 (빠른 입력 직후 / 직접 입력 / 수정) ----------
+let editingId = null, quick = false, pickedDate = '';
+// 이번 주 월–일 중에서 고른다 (오늘 이후는 못 고름)
+function renderDays() {
+  const { start } = thisWeek();
+  $('ed-days').replaceChildren(...DOW.map((_, i) => {
+    const d = addDays(start, i), date = ymd(d), dow = DOW[d.getDay()];
+    const b = chip(dow, pickedDate === date, () => { pickedDate = date; renderDays(); $('ed-days').children[i].focus(); });
+    b.setAttribute('aria-label', `${d.getMonth() + 1}월 ${d.getDate()}일 ${dow}요일`);
+    b.disabled = !isEditableDate(date);
+    const num = document.createElement('small');
+    num.textContent = d.getDate();
+    b.append(num);
+    return b;
+  }));
+}
+function openEditor(entry, justAdded = false) {
   editingId = entry ? entry.id : null;
-  const locked = entry && !isEditableDate(entry.date);
-  $('editor-title').textContent = entry ? '기록 수정' : '직접 입력';
-  $('ed-date').min = from;
-  $('ed-date').max = today;
-  $('ed-date').value = entry ? entry.date : today;
+  quick = justAdded;
   const min = entry ? entry.minutes : 0;
+  $('editor-title').textContent = quick ? `${fmtMin(min)} 기록했어요` : entry ? '기록 수정' : '직접 입력';
+  $('ed-when').hidden = quick;
+  pickedDate = entry ? entry.date : ymd(new Date());
+  renderDays();
   $('ed-h').value = Math.floor(min / 60);
   $('ed-m').value = min % 60;
   $('ed-delete').hidden = !entry;
+  $('ed-delete').textContent = quick ? '기록 취소' : '삭제';
+  $('ed-cancel').textContent = quick ? '건너뛰기' : '취소';
   $('ed-error').hidden = true;
-  for (const el of ['ed-date', 'ed-h', 'ed-m']) $(el).disabled = !!locked;
+  const { cat, act } = splitTag(entry && entry.tagId);
+  Object.assign(pick, { cat, act, catTouched: !!cat, typing: false, editing: false });
+  $('act-input').value = '';
+  renderPicker();
   $('editor').showModal();
+  $('editor').scrollTop = 0;
   if (!entry) $('ed-h').focus();
+  else $('editor-title').focus();
 }
 function showError(msg) { $('ed-error').textContent = msg; $('ed-error').hidden = false; }
 
@@ -283,16 +475,19 @@ $('custom-btn').onclick = () => openEditor(null);
 $('ed-cancel').onclick = () => $('editor').close();
 $('editor-form').onsubmit = ev => {
   ev.preventDefault();
-  const date = $('ed-date').value;
+  const date = pickedDate;
   const minutes = (Number($('ed-h').value) || 0) * 60 + (Number($('ed-m').value) || 0);
   if (!isEditableDate(date)) return showError('이번 주의 오늘까지 날짜만 고를 수 있어요.');
   if (minutes < 1) return showError('시간을 입력해 주세요.');
   if (minutes > 24 * 60) return showError('하루 24시간을 넘을 수 없어요.');
+  // 새로 입력한 활동은 다음부터 버튼으로 나온다
+  const typed = pick.typing || pick.editing ? addTyped() : '';
+  const tagId = joinTag(pick.cat, pick.typing ? typed : pick.act);
   if (editingId) {
-    updateEntry(editingId, date, minutes);
-    toast('기록을 수정했어요');
+    updateEntry(editingId, date, minutes, tagId);
+    toast(quick ? `${fmtMin(minutes)} 기록했어요` : '기록을 수정했어요');
   } else {
-    const e = addEntry(date, minutes);
+    const e = addEntry(date, minutes, tagId);
     toast(`${fmtMin(minutes)} 기록했어요`, () => removeEntry(e.id));
   }
   $('editor').close();
@@ -300,7 +495,7 @@ $('editor-form').onsubmit = ev => {
 $('ed-delete').onclick = () => {
   const e = removeEntry(editingId);
   $('editor').close();
-  if (e) toast('기록을 삭제했어요', () => { data.entries.push(e); changed(e.id); });
+  if (e) toast(quick ? '기록을 취소했어요' : '기록을 삭제했어요', () => { data.entries.push(e); changed(e.id); });
 };
 
 render();

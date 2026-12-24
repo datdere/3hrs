@@ -45,6 +45,21 @@
     </section>
 
     <section>
+      <h2 class="voice">어디에 썼나</h2>
+      <div id="periods" class="chips" role="group" aria-label="기간">
+        <button type="button" class="chip" data-period="week">이번 주</button>
+        <button type="button" class="chip" data-period="month">최근 4주</button>
+        <button type="button" class="chip" data-period="all">전체</button>
+      </div>
+      <p id="stats-head" aria-live="polite"><span id="stats-label"></span><strong id="stats-total"></strong></p>
+      <div class="stats">
+        <div class="card" role="group" aria-label="분류별 시간"><div id="stats-cat"></div></div>
+        <div class="card" role="group" aria-label="활동별 시간"><div id="stats-act"></div></div>
+      </div>
+      <button type="button" id="stats-reset" class="text-btn voice" hidden>모두 보기</button>
+    </section>
+
+    <section>
       <h2 class="voice">지난 주들</h2>
       <p id="streak"></p>
       <ul id="history"></ul>
@@ -59,10 +74,12 @@
 
   <dialog id="editor">
     <form id="editor-form" method="dialog">
-      <h2 id="editor-title">직접 입력</h2>
-      <label>날짜
-        <input id="ed-date" type="date" required>
-      </label>
+      <h2 id="editor-title" tabindex="-1">직접 입력</h2>
+      <div id="ed-when">
+      <fieldset>
+        <legend>날짜</legend>
+        <div id="ed-days"></div>
+      </fieldset>
       <div class="row2">
         <label>시간
           <input id="ed-h" type="number" inputmode="numeric" min="0" max="23" value="0">
@@ -71,7 +88,22 @@
           <input id="ed-m" type="number" inputmode="numeric" min="0" max="59" step="5" value="0">
         </label>
       </div>
-      <p id="ed-error" class="error" hidden></p>
+      </div>
+      <fieldset>
+        <legend>뭐 하면서 보냈어요?</legend>
+        <div id="act-chips" class="chips"></div>
+        <div id="act-new" class="act-new" hidden>
+          <input id="act-input" type="text" maxlength="20" placeholder="예: 달리기" aria-label="새 활동" autocomplete="off" enterkeyhint="done">
+          <button type="button" id="act-add" class="text-btn">추가</button>
+        </div>
+        <p id="act-hint" hidden>빼도 지난 기록은 그대로 남아요.</p>
+        <button type="button" id="act-edit" class="text-btn voice"></button>
+      </fieldset>
+      <fieldset>
+        <legend>어떤 시간이었나요?</legend>
+        <div id="cat-chips"></div>
+      </fieldset>
+      <p id="ed-error" class="error" role="alert" hidden></p>
       <div class="actions">
         <button type="button" id="ed-delete" class="text-btn danger">삭제</button>
         <span class="spacer"></span>
