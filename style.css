@@ -46,7 +46,7 @@ line { stroke: var(--ink); stroke-width: 1.1; }
 .sun-text small { font-size: 13px; font-size: max(13px, 4.4cqw); }
 #pace { margin-top: 6px; }
 
-button, input { font: inherit; letter-spacing: inherit; color: inherit; }
+button, input, textarea { font: inherit; letter-spacing: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
@@ -62,8 +62,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 #custom-btn { margin-top: 16px; }
 
 ul { list-style: none; padding: 0; margin: 0; }
-#entries { max-width: 560px; margin: 0 auto; padding: 8px 24px; }
-#entries li + li { border-top: 1px solid var(--ghost); }
+#entries, #notes { max-width: 560px; margin: 0 auto; padding: 8px 24px; }
+#entries li + li, #notes li + li { border-top: 1px solid var(--ghost); }
 .entry { width: 100%; min-height: 48px; padding: 6px 0; display: flex; align-items: center; justify-content: space-between;
   gap: 8px; text-align: left; }
 
@@ -85,6 +85,10 @@ ul { list-style: none; padding: 0; margin: 0; }
 .stat[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 #stats-reset { margin-top: 12px; }
 
+q { display: block; margin-top: 2px; quotes: none; white-space: pre-line; overflow-wrap: anywhere; font-size: 14px; opacity: .75; }
+h3 { margin: 28px 0 16px; font-size: 1em; font-weight: 400; }
+#notes li { padding: 12px 0; text-align: left; }
+
 #streak { margin-bottom: 28px; }
 #sync-text { text-wrap: balance; }
 #sync-btn { margin-top: 12px; }
@@ -100,7 +104,11 @@ dialog label { display: block; margin-bottom: 20px; text-align: left; font-size:
 dialog input { display: block; width: 100%; min-width: 0; height: 44px; margin: 0; padding: 0;
   font-size: 18px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--ink);
   border-radius: 0; -webkit-appearance: none; appearance: none; }
-dialog input:focus-visible { outline: 0; box-shadow: 0 1px 0 var(--ink); }
+dialog textarea { display: block; width: 100%; margin: 4px 0 0; padding: 4px 0; font-size: 16px; line-height: 1.5;
+  background: none; border: 0; border-bottom: 1px solid var(--ink); border-radius: 0; resize: none; field-sizing: content; }
+dialog label.note { text-align: center; }
+::placeholder { color: inherit; opacity: .5; }
+dialog input:focus-visible, dialog textarea:focus-visible { outline: 0; box-shadow: 0 1px 0 var(--ink); }
 dialog input:disabled { opacity: .5; }
 #editor-title:focus { outline: 0; }
 fieldset { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }

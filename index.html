@@ -56,6 +56,11 @@
         <div class="card" role="group" aria-label="분류별 시간"><div id="stats-cat"></div></div>
         <div class="card" role="group" aria-label="활동별 시간"><div id="stats-act"></div></div>
       </div>
+      <div id="notes-box" hidden>
+        <h3>남긴 한마디</h3>
+        <ul id="notes" class="card"></ul>
+        <button type="button" id="notes-more" class="text-btn voice">더 보기</button>
+      </div>
       <button type="button" id="stats-reset" class="text-btn voice" hidden>모두 보기</button>
     </section>
 
@@ -103,6 +108,9 @@
         <legend>어떤 시간이었나요?</legend>
         <div id="cat-chips"></div>
       </fieldset>
+      <label class="note">한마디 (선택)
+        <textarea id="ed-note" rows="2" maxlength="300" placeholder="예: 무슨 책을 읽었는데 재밌었다"></textarea>
+      </label>
       <p id="ed-error" class="error" role="alert" hidden></p>
       <div class="actions">
         <button type="button" id="ed-delete" class="text-btn danger">삭제</button>

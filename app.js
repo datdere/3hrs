@@ -6,7 +6,7 @@ const LEGACY_ENTRIES = 'my3hr.entries';
 const LEGACY_TIMER = 'my3hr.timerStart';
 
 // ---------- 저장 ----------
-// data = { version: 1, entries: [{ id, date: 'YYYY-MM-DD', minutes, tagId }],
+// data = { version: 1, entries: [{ id, date: 'YYYY-MM-DD', minutes, tagId, note? }],
 //          pending: { 아직 클라우드에 안 올린 기록 id: 변경 번호 }, syncUser, syncedAt,
 //          activities: [활동 버튼 이름] (고친 적 없으면 없음), activitiesPending: 변경 번호 }
 function readJSON(key) {
@@ -111,16 +111,16 @@ function isEditableDate(date) {
 }
 
 // ---------- 기록 조작 ----------
-function addEntry(date, minutes, tagId = null) {
-  const e = { id: newId(), date, minutes, tagId };
+function addEntry(date, minutes, tagId = null, note = '') {
+  const e = { id: newId(), date, minutes, tagId, note };
   data.entries.push(e);
   changed(e.id);
   return e;
 }
-function updateEntry(id, date, minutes, tagId) {
+function updateEntry(id, date, minutes, tagId, note) {
   const e = data.entries.find(x => x.id === id);
   if (!e || !isEditableDate(e.date)) return;
-  e.date = date; e.minutes = minutes; e.tagId = tagId;
+  e.date = date; e.minutes = minutes; e.tagId = tagId; e.note = note;
   changed(id);
 }
 function removeEntry(id) {
@@ -202,6 +202,19 @@ function setSunny(on) {
     if (matchMedia(m.media).matches) m.content = bg;
   });
 }
+// '12/24(목) · 30분 · 독서 · Mind'와 그 아래 한마디
+function entryLabel(e) {
+  const d = parseYmd(e.date), { cat, act } = splitTag(e.tagId);
+  const label = document.createElement('span');
+  label.textContent = [`${fmtShort(d)}(${DOW[d.getDay()]})`, fmtMin(e.minutes), act, cat && categoryName(cat)]
+    .filter(Boolean).join(' · ');
+  if (e.note) {
+    const note = document.createElement('q');
+    note.textContent = e.note;
+    label.append(note);
+  }
+  return label;
+}
 function render() {
   const now = new Date();
   const { start, from, to } = thisWeek();
@@ -233,15 +246,11 @@ function render() {
   const list = $('entries');
   list.innerHTML = '';
   for (const e of week) {
-    const d = parseYmd(e.date);
     const li = document.createElement('li');
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'entry';
-    const label = document.createElement('span');
-    const { cat, act } = splitTag(e.tagId);
-    label.textContent = [`${fmtShort(d)}(${DOW[d.getDay()]})`, fmtMin(e.minutes), act, cat && categoryName(cat)]
-      .filter(Boolean).join(' · ');
+    const label = entryLabel(e);
     const hint = document.createElement('span');
     hint.className = 'voice';
     hint.textContent = '수정';
@@ -280,7 +289,9 @@ function render() {
 
 // ---------- 어디에 썼나 (분류·활동으로 걸러 보기) ----------
 // filter의 값이 null이면 거르지 않음, ''이면 고르지 않은 기록만
+const NOTES_STEP = 5;
 const filter = { period: 'week', cat: null, act: null };
+let notesShown = NOTES_STEP;
 function periodEntries() {
   if (filter.period === 'all') return data.entries;
   const { start, to } = thisWeek();
@@ -326,7 +337,7 @@ function renderStats() {
       const value = document.createElement('span');
       value.textContent = fmtMin(m);
       row.append(label, bar, value);
-      row.onclick = () => { filter[key] = filter[key] === k ? null : k; renderStats(); };
+      row.onclick = () => { filter[key] = filter[key] === k ? null : k; notesShown = NOTES_STEP; renderStats(); };
       return row;
     }));
     if (focused !== null) [...box.children].find(r => r.dataset.key === focused)?.focus();
@@ -334,11 +345,25 @@ function renderStats() {
   };
   draw('cat', 'act', CATEGORIES.map(c => c.id));
   draw('act', 'cat', []);
+
+  // 고른 조건에 맞는 한마디 (최근 것부터)
+  const notes = periodEntries().filter(e => {
+    const t = splitTag(e.tagId);
+    return e.note && match(t, 'cat') && match(t, 'act');
+  }).sort((a, b) => b.date.localeCompare(a.date));
+  $('notes').replaceChildren(...notes.slice(0, notesShown).map(e => {
+    const li = document.createElement('li');
+    li.append(entryLabel(e));
+    return li;
+  }));
+  $('notes-box').hidden = !notes.length;
+  $('notes-more').hidden = notes.length <= notesShown;
 }
 document.querySelectorAll('#periods button').forEach(b => {
-  b.onclick = () => { filter.period = b.dataset.period; renderStats(); };
+  b.onclick = () => { filter.period = b.dataset.period; notesShown = NOTES_STEP; renderStats(); };
 });
-$('stats-reset').onclick = () => { filter.cat = filter.act = null; renderStats(); };
+$('stats-reset').onclick = () => { filter.cat = filter.act = null; notesShown = NOTES_STEP; renderStats(); };
+$('notes-more').onclick = () => { notesShown += 20; renderStats(); };
 
 // ---------- 빠른 입력 ----------
 // 버튼 그림은 이 버튼으로 켜지는 광선 수만큼 떠오른 해
@@ -463,6 +488,7 @@ function openEditor(entry, justAdded = false) {
   const { cat, act } = splitTag(entry && entry.tagId);
   Object.assign(pick, { cat, act, catTouched: !!cat, typing: false, editing: false });
   $('act-input').value = '';
+  $('ed-note').value = entry && entry.note || '';
   renderPicker();
   $('editor').showModal();
   $('editor').scrollTop = 0;
@@ -483,11 +509,12 @@ $('editor-form').onsubmit = ev => {
   // 새로 입력한 활동은 다음부터 버튼으로 나온다
   const typed = pick.typing || pick.editing ? addTyped() : '';
   const tagId = joinTag(pick.cat, pick.typing ? typed : pick.act);
+  const note = $('ed-note').value.trim();
   if (editingId) {
-    updateEntry(editingId, date, minutes, tagId);
+    updateEntry(editingId, date, minutes, tagId, note);
     toast(quick ? `${fmtMin(minutes)} 기록했어요` : '기록을 수정했어요');
   } else {
-    const e = addEntry(date, minutes, tagId);
+    const e = addEntry(date, minutes, tagId, note);
     toast(`${fmtMin(minutes)} 기록했어요`, () => removeEntry(e.id));
   }
   $('editor').close();

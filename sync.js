@@ -59,13 +59,19 @@ async function freshSession() {
 
 // ---------- 올리고 받기 ----------
 const TABLE = '/rest/v1/entries';
+// 서버의 tag_id 한 칸에 첫 줄은 '분류:활동', 다음 줄부터 한마디를 담는다 (표를 고치지 않아도 되도록)
+const packTag = e => (e.note ? `${e.tagId || ''}\n${e.note}` : e.tagId);
+function unpackTag(tag) {
+  const i = tag ? tag.indexOf('\n') : -1;
+  return i < 0 ? { tagId: tag, note: '' } : { tagId: tag.slice(0, i) || null, note: tag.slice(i + 1) };
+}
 async function push(token) {
   const sent = { ...data.pending };
   const live = new Map(data.entries.map(e => [e.id, e]));
   const ids = Object.keys(sent);
   const upserts = ids.filter(id => live.has(id)).map(id => {
     const e = live.get(id);
-    return { id, date: e.date, minutes: e.minutes, tag_id: e.tagId };
+    return { id, date: e.date, minutes: e.minutes, tag_id: packTag(e) };
   });
   const deletes = ids.filter(id => !live.has(id));
   if (upserts.length) {
@@ -123,7 +129,7 @@ async function syncOnce() {
   if (readJSON(SESSION_KEY)?.userId !== s.userId) return;
   const pending = data.pending;
   data.entries = rows.filter(r => !pending[r.id])
-    .map(r => ({ id: r.id, date: r.date, minutes: r.minutes, tagId: r.tag_id }))
+    .map(r => ({ id: r.id, date: r.date, minutes: r.minutes, ...unpackTag(r.tag_id) }))
     .concat(data.entries.filter(e => pending[e.id]));
   persist(); render();
   await syncActivities(s.access, firstLogin);
