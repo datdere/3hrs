@@ -1,40 +1,27 @@
 :root {
   color-scheme: light dark;
-  --bg: #dff3e1; --ink: #000000; --danger: #9c2f1c;
-  --soft: rgba(0,0,0,.05); --soft-press: rgba(0,0,0,.13); --ghost: rgba(0,0,0,.16);
-  --shadow: inset 0 1.5px 1px rgba(255,255,255,.8), inset 0 -8px 16px -10px rgba(24,104,60,.22), 0 4px 14px -3px rgba(20,84,48,.38);
-  --glass: linear-gradient(172deg, rgba(255,255,255,.5), rgba(255,255,255,.14) 62%, rgba(255,255,255,.24));
-  /* 우윳빛 유리: 위는 뽀얗고, 중간에서 한 톤 가라앉고, 아래로 갈수록 빛이 고여 짙어진다 */
-  --milk: #e6f6e6; --mid: #c3e7cb; --band: #b2dfbf; --deep: #8fcda4; --rim: rgba(28,120,72,.22); --sheen: 1;
+  --bg: #eafede; --ink: #000000; --danger: #9c2f1c;
+  --gloss: 1; --soft: rgba(0,0,0,.05); --soft-press: rgba(0,0,0,.13); --ghost: rgba(0,0,0,.16);
+  /* 우윳빛 유리 카드: 위는 뽀얗고, 중간에서 톤이 바뀌고, 아래에 빛이 고인다 */
+  --glass: linear-gradient(177deg, #d3efd8, #b4e0c0 42%, #bfe6ca 56%, #a3d7b4 66%, #8ccca3);
+  --shadow: inset 0 2px 2px rgba(255,255,255,.75), inset 0 -2px 3px rgba(255,255,255,.35),
+    inset 7px 0 12px -8px rgba(18,104,60,.3), inset -7px 0 12px -8px rgba(18,104,60,.34),
+    0 1px 2px rgba(20,84,48,.25), 0 9px 18px -6px rgba(40,130,82,.5);
 }
-:root.sunny { --bg: #fdf6d6; --mid: #f8edba; }
+:root.sunny { --bg: #fffacd; }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1b3325; --ink: #eafede; --danger: #ffa48f;
-    --soft: rgba(234,254,222,.07); --soft-press: rgba(234,254,222,.17); --ghost: rgba(234,254,222,.2);
-    --shadow: inset 0 1px 1px rgba(255,255,255,.22), inset 0 -8px 16px -10px rgba(0,0,0,.4), 0 4px 14px -3px rgba(0,0,0,.5);
-    --glass: linear-gradient(172deg, rgba(200,245,215,.15), rgba(200,245,215,.05) 62%, rgba(200,245,215,.09));
-    --milk: #1f3a2a; --mid: #173022; --band: #12291c; --deep: #0b1c12; --rim: rgba(0,0,0,.4); --sheen: .2;
+    --bg: #101a11; --ink: #eafede; --danger: #ffa48f;
+    --gloss: .22; --soft: rgba(234,254,222,.07); --soft-press: rgba(234,254,222,.17); --ghost: rgba(234,254,222,.2);
+    --glass: linear-gradient(177deg, #35614a, #264d38 42%, #2c5540 56%, #20442f 66%, #183926);
+    --shadow: inset 0 1.5px 1.5px rgba(214,255,228,.3), inset 0 -2px 3px rgba(214,255,228,.08),
+      inset 7px 0 12px -8px rgba(0,0,0,.45), inset -7px 0 12px -8px rgba(0,0,0,.45), 0 9px 18px -6px rgba(0,0,0,.7);
   }
-  :root.sunny { --bg: #37301a; --mid: #342d15; --ink: #fffacd; }
+  :root.sunny { --bg: #211d0b; --ink: #fffacd; }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { background: var(--bg); transition: background-color 1s; }
-/* 유리판은 화면에 고정하고 내용만 그 위로 지나간다. 목표를 채우면 노란 유리(::after)가 겹쳐 뜬다. */
-body::before, body::after { content: ""; position: fixed; z-index: -1; inset: 0; height: 100lvh; pointer-events: none;
-  background:
-    radial-gradient(130% 75% at 50% 42%, transparent 62%, var(--rim)),
-    radial-gradient(90% 38% at 28% 20%, rgba(255,255,255,calc(.5 * var(--sheen))), transparent),
-    linear-gradient(176deg, var(--milk), var(--mid) 46%, var(--milk) 60%, var(--band) 66%, var(--deep)); }
-body::after { --milk: #fdf8dc; --mid: #f8edba; --band: #f8ebb4; --deep: #f1dc92; --rim: rgba(150,110,10,.2);
-  opacity: 0; transition: opacity 1s; }
-.sunny body::after { opacity: 1; }
-main::before { content: ""; position: fixed; z-index: -1; inset: 0; height: 100lvh; pointer-events: none;
-  opacity: var(--sheen); background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 400 860%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3Cfilter id=%22a%22 x=%22-30%%22 y=%22-30%%22 width=%22160%%22 height=%22160%%22%3E%3CfeGaussianBlur stdDeviation=%2216%22/%3E%3C/filter%3E%3Cfilter id=%22b%22 x=%22-30%%22 y=%22-30%%22 width=%22160%%22 height=%22160%%22%3E%3CfeGaussianBlur stdDeviation=%222.2%22/%3E%3C/filter%3E%3C/defs%3E%3Cg fill=%22none%22 stroke=%22%23fff%22 stroke-linecap=%22round%22%3E%3Cpath d=%22M-30 250C40 60 230 -10 430 60%22 stroke-width=%2246%22 opacity=%22.5%22 filter=%22url(%23a)%22/%3E%3Cpath d=%22M120 34C215 2 330 14 392 78%22 stroke-width=%225%22 opacity=%22.75%22 filter=%22url(%23b)%22/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
-@media (prefers-color-scheme: dark) {
-  body::after { --milk: #40381d; --mid: #342d15; --band: #2b250f; --deep: #1d1808; --rim: rgba(0,0,0,.4); }
-}
 body { margin: 0; color: var(--ink); text-align: center; word-break: keep-all;
   font: 15px/1.5 "Helvetica Neue", Helvetica, "Apple SD Gothic Neo", "Noto Sans KR", Arial, sans-serif;
   letter-spacing: .02em; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
@@ -72,11 +59,15 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .quick { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .quick-btn { display: flex; flex-direction: column; align-items: center; justify-content: space-between;
   gap: 10px; height: 126px; padding: 14px 12px; }
-.quick-btn, .card { background: var(--glass); border-radius: 35px; box-shadow: var(--shadow); }
-.quick-btn { transition: filter .35s; }
+.quick-btn, .card { position: relative; isolation: isolate; background: var(--glass); border-radius: 35px; box-shadow: var(--shadow); }
+/* 유리 윗면에 맺힌 빛 */
+.quick-btn::before, .card::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 126px; max-height: 100%;
+  border-radius: inherit; pointer-events: none; opacity: var(--gloss);
+  background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 170 126%22 preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3Cfilter id=%22a%22 x=%22-30%%22 y=%22-60%%22 width=%22160%%22 height=%22220%%22%3E%3CfeGaussianBlur stdDeviation=%225%22/%3E%3C/filter%3E%3Cfilter id=%22b%22 x=%22-10%%22 y=%22-60%%22 width=%22120%%22 height=%22220%%22%3E%3CfeGaussianBlur stdDeviation=%22.9%22/%3E%3C/filter%3E%3C/defs%3E%3Cpath d=%22M-10 58C24 16 90 2 180 14L180 -10L-10 -10Z%22 fill=%22%23fff%22 opacity=%22.42%22 filter=%22url(%23a)%22/%3E%3Cpath d=%22M26 7.5C60 4.5 112 4.5 146 7.5%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%222.4%22 stroke-linecap=%22round%22 opacity=%22.95%22 filter=%22url(%23b)%22/%3E%3C/svg%3E") 0 0 / 100% 126px no-repeat; }
+.quick-btn { transition: filter .35s, transform .15s; }
 .quick-btn svg { width: 92px; margin: auto; }
-.quick-btn:active { filter: brightness(.9); transition-duration: 0s; }
-@media (hover: hover) { .quick-btn:hover { filter: brightness(.96); } }
+.quick-btn:active { filter: brightness(.93); transform: scale(.98); transition-duration: 0s; }
+@media (hover: hover) { .quick-btn:hover { filter: brightness(.97); } }
 .text-btn { min-height: 44px; padding: 0 12px; }
 #custom-btn { margin-top: 16px; }
 
@@ -117,8 +108,7 @@ h3 { margin: 28px 0 16px; font-size: 1em; font-weight: 400; }
 #history svg { width: min(100%, 120px); margin-bottom: 8px; }
 
 dialog { border: 0; border-radius: 35px; padding: 28px 20px 16px; max-height: calc(100svh - 32px); width: min(420px, calc(100% - 32px));
-  background: linear-gradient(174deg, var(--bg) 30%, var(--mid)); color: var(--ink);
-  box-shadow: inset 0 1.5px 1px rgba(255,255,255,calc(.9 * var(--sheen))), 0 4px 34px rgba(0,0,0,.35); }
+  background: var(--bg); color: var(--ink); box-shadow: 0 2px 30px rgba(0,0,0,.35); }
 dialog::backdrop { background: rgba(0,0,0,.3); }
 dialog label { display: block; margin-bottom: 20px; text-align: left; font-size: 14px; }
 dialog input { display: block; width: 100%; min-width: 0; height: 44px; margin: 0; padding: 0;
