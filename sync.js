@@ -193,6 +193,11 @@ if (syncEnabled) {
   $('login-cancel').onclick = () => $('login').close();
   $('login-form').onsubmit = async ev => {
     ev.preventDefault();
+    if (!$('login-email').value.trim() || !$('login-password').value) {
+      $('login-error').textContent = '이메일과 비밀번호를 입력해 주세요.';
+      $('login-error').hidden = false;
+      return;
+    }
     const btn = $('login-submit');
     btn.disabled = true;
     $('login-error').hidden = true;

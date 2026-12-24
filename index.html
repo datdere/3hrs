@@ -57,7 +57,7 @@
         <div class="card" role="group" aria-label="활동별 시간"><div id="stats-act"></div></div>
       </div>
       <div id="notes-box" hidden>
-        <h3>남긴 한마디</h3>
+        <h3 class="voice">남긴 한마디</h3>
         <ul id="notes" class="card"></ul>
         <button type="button" id="notes-more" class="text-btn voice">더 보기</button>
       </div>
@@ -85,14 +85,13 @@
         <legend>날짜</legend>
         <div id="ed-days"></div>
       </fieldset>
-      <div class="row2">
-        <label>시간
-          <input id="ed-h" type="number" inputmode="numeric" min="0" max="23" value="0">
-        </label>
-        <label>분
-          <input id="ed-m" type="number" inputmode="numeric" min="0" max="59" step="5" value="0">
-        </label>
-      </div>
+      <fieldset>
+        <legend>얼마나 보냈어요?</legend>
+        <output id="ed-time"></output>
+        <div class="ruler-box">
+          <div id="ruler" role="slider" tabindex="0" aria-label="보낸 시간" aria-valuemin="0" aria-valuemax="1440"></div>
+        </div>
+      </fieldset>
       </div>
       <fieldset>
         <legend>뭐 하면서 보냈어요?</legend>
@@ -122,7 +121,7 @@
   </dialog>
 
   <dialog id="login">
-    <form id="login-form" method="dialog">
+    <form id="login-form" method="dialog" novalidate>
       <h2>로그인</h2>
       <label>이메일
         <input id="login-email" type="email" autocomplete="username" required>

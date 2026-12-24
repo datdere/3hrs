@@ -455,6 +455,65 @@ $('act-edit').onclick = () => {
   renderPicker();
 };
 
+// ---------- 눈금자 (좌우로 밀어 시간 고르기) ----------
+// 눈금 하나가 5분. 가운데 선에 온 눈금이 고른 시간이고, 지나온 눈금은 햇살처럼 켜진다.
+const TICK_PX = 12, TICK_MAX = 24 * 60 / RAY_MIN;
+const ruler = $('ruler'), ticks = [];
+let pickedMin = 0, tickAt = 0;
+for (let i = 0; i <= TICK_MAX; i++) {
+  const t = document.createElement('i');
+  const min = i * RAY_MIN;
+  if (min % 60 === 0) { t.className = 'hour'; t.dataset.h = min / 60; } else if (min % 30 === 0) t.className = 'half';
+  ticks.push(t);
+}
+ruler.append(document.createElement('b'), ...ticks, document.createElement('b'));
+function showMinutes(min, at) {
+  pickedMin = min;
+  for (let i = Math.min(at, tickAt); i <= Math.max(at, tickAt); i++) ticks[i].classList.toggle('on', i <= at);
+  tickAt = at;
+  $('ed-time').textContent = fmtMin(min);
+  ruler.setAttribute('aria-valuenow', min);
+  ruler.setAttribute('aria-valuetext', fmtMin(min));
+}
+function setMinutes(min) {
+  min = Math.max(0, Math.min(24 * 60, min));
+  showMinutes(min, Math.round(min / RAY_MIN));
+  ruler.scrollLeft = tickAt * TICK_PX;
+}
+ruler.onscroll = () => {
+  if (!ruler.clientWidth) return; // 숨겨질 때 나는 스크롤은 무시
+  const at = Math.max(0, Math.min(TICK_MAX, Math.round(ruler.scrollLeft / TICK_PX)));
+  // 눈금이 그대로면 5분 단위가 아닌 기존 기록(예: 33분)도 그대로 둔다
+  if (at !== tickAt) showMinutes(at * RAY_MIN, at);
+};
+ruler.onkeydown = ev => {
+  const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5, PageUp: 30, PageDown: -30 }[ev.key];
+  if (step || ev.key === 'Home') { ev.preventDefault(); setMinutes(step ? tickAt * RAY_MIN + step : 0); }
+};
+// 마우스는 끌거나 눈금을 눌러서 고른다 (터치는 기본 스크롤)
+let drag = null;
+ruler.onpointerdown = ev => {
+  if (ev.pointerType !== 'mouse') return;
+  drag = { x: ev.clientX, left: ruler.scrollLeft, moved: false };
+  ruler.setPointerCapture(ev.pointerId);
+};
+ruler.onpointermove = ev => {
+  if (!drag) return;
+  if (Math.abs(ev.clientX - drag.x) > 3) { drag.moved = true; ruler.classList.add('dragging'); }
+  if (drag.moved) ruler.scrollLeft = drag.left - (ev.clientX - drag.x);
+};
+ruler.onpointerup = ruler.onpointercancel = () => {
+  if (!drag) return;
+  ruler.classList.remove('dragging');
+  if (drag.moved) { ruler.scrollLeft = tickAt * TICK_PX; setTimeout(() => { drag = null; }); } else drag = null;
+};
+ruler.onclick = ev => {
+  if (drag) return;
+  const box = ruler.getBoundingClientRect();
+  const at = tickAt + Math.round((ev.clientX - box.left - box.width / 2) / TICK_PX);
+  ruler.scrollTo({ left: at * TICK_PX, behavior: 'smooth' });
+};
+
 // ---------- 기록 다이얼로그 (빠른 입력 직후 / 직접 입력 / 수정) ----------
 let editingId = null, quick = false, pickedDate = '';
 // 이번 주 월–일 중에서 고른다 (오늘 이후는 못 고름)
@@ -474,13 +533,11 @@ function renderDays() {
 function openEditor(entry, justAdded = false) {
   editingId = entry ? entry.id : null;
   quick = justAdded;
-  const min = entry ? entry.minutes : 0;
+  const min = entry ? entry.minutes : 30;
   $('editor-title').textContent = quick ? `${fmtMin(min)} 기록했어요` : entry ? '기록 수정' : '직접 입력';
   $('ed-when').hidden = quick;
   pickedDate = entry ? entry.date : ymd(new Date());
   renderDays();
-  $('ed-h').value = Math.floor(min / 60);
-  $('ed-m').value = min % 60;
   $('ed-delete').hidden = !entry;
   $('ed-delete').textContent = quick ? '기록 취소' : '삭제';
   $('ed-cancel').textContent = quick ? '건너뛰기' : '취소';
@@ -491,9 +548,9 @@ function openEditor(entry, justAdded = false) {
   $('ed-note').value = entry && entry.note || '';
   renderPicker();
   $('editor').showModal();
+  setMinutes(min); // 눈금자 위치는 창이 열린 뒤에 맞춘다
   $('editor').scrollTop = 0;
-  if (!entry) $('ed-h').focus();
-  else $('editor-title').focus();
+  $('editor-title').focus(); // 입력 칸에 포커스가 가서 키보드가 저절로 뜨지 않도록
 }
 function showError(msg) { $('ed-error').textContent = msg; $('ed-error').hidden = false; }
 
@@ -502,10 +559,9 @@ $('ed-cancel').onclick = () => $('editor').close();
 $('editor-form').onsubmit = ev => {
   ev.preventDefault();
   const date = pickedDate;
-  const minutes = (Number($('ed-h').value) || 0) * 60 + (Number($('ed-m').value) || 0);
+  const minutes = pickedMin;
   if (!isEditableDate(date)) return showError('이번 주의 오늘까지 날짜만 고를 수 있어요.');
-  if (minutes < 1) return showError('시간을 입력해 주세요.');
-  if (minutes > 24 * 60) return showError('하루 24시간을 넘을 수 없어요.');
+  if (minutes < 1) return showError('시간을 골라 주세요.');
   // 새로 입력한 활동은 다음부터 버튼으로 나온다
   const typed = pick.typing || pick.editing ? addTyped() : '';
   const tagId = joinTag(pick.cat, pick.typing ? typed : pick.act);
