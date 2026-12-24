@@ -15,9 +15,12 @@
 - 서비스 워커로 오프라인 동작: 한 번 열어 두면 인터넷 없이도 기록 가능
 - `main`에 push하면 GitHub Actions가 GitHub Pages에 자동 배포
 
+## 기능 (선택: 기기 간 동기화)
+- Supabase를 연결하고 로그인하면 아이폰·맥·윈도우에서 같은 기록을 보고 남길 수 있음. 설정은 [docs/SYNC.md](docs/SYNC.md) 참고
+
 전체 설계와 다음 단계는 [docs/PRD.md](docs/PRD.md)를 참고하세요.
 
-데이터는 브라우저 `localStorage`에만 저장됩니다(서버 없음).
+데이터는 브라우저 `localStorage`에 저장됩니다. 동기화를 켜고 로그인한 경우에만 내 Supabase 프로젝트에도 저장됩니다.
 
 ## 배포 (GitHub Pages)
 처음 한 번만 저장소 **Settings → Pages → Build and deployment → Source**를 **GitHub Actions**로 바꿉니다.
@@ -33,7 +36,7 @@ Actions 탭에서 `Deploy to GitHub Pages`를 수동 실행할 수도 있습니�
 - **Android (Chrome)**: 주소를 열고 메뉴 → **앱 설치** (또는 홈 화면에 추가)
 
 > iPhone에서는 홈 화면 앱과 Safari 탭의 저장 공간이 서로 다릅니다. 설치한 뒤에는 **홈 화면 아이콘으로 연 앱에서만** 기록하세요.
-> 기록은 이 기기에만 있으므로, 앱을 지우거나 브라우저 데이터를 지우면 사라집니다(백업 기능은 4단계).
+> 동기화를 켜지 않으면 기록은 이 기기에만 있으므로, 앱을 지우거나 브라우저 데이터를 지우면 사라집니다(백업 기능은 4단계).
 
 ## 로컬 실행
 빌드 과정 없이 `index.html`을 브라우저로 열면 됩니다. 서비스 워커(오프라인)까지 확인하려면 로컬 서버로 띄웁니다:

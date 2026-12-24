@@ -68,6 +68,8 @@ ul { list-style: none; padding: 0; margin: 0; }
   gap: 8px; text-align: left; }
 
 #streak { margin-bottom: 28px; }
+#sync-text { text-wrap: balance; }
+#sync-btn { margin-top: 12px; }
 #history { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 8px; }
 #history li { display: flex; flex-direction: column; align-items: center; font-size: 13px; letter-spacing: 0; }
 #history line { stroke-width: .85; }
@@ -88,6 +90,7 @@ dialog input:disabled { opacity: .5; }
 .spacer { flex: 1; }
 .danger { color: var(--danger); padding-left: 0; }
 .primary { min-height: 44px; padding: 0 24px; border-radius: 22px; background: var(--ink); color: var(--bg); }
+.primary:disabled { opacity: .5; }
 .error { color: var(--danger); margin: 0 0 8px; font-size: 14px; }
 
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom));

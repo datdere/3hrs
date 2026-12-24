@@ -26,7 +26,7 @@ jobs:
       - name: Build site
         run: |
           mkdir _site
-          cp -r index.html style.css app.js sw.js manifest.webmanifest icon.svg icons _site/
+          cp -r index.html style.css config.js app.js sync.js sw.js manifest.webmanifest icon.svg icons _site/
           # 배포마다 서비스 워커 캐시 이름을 바꿔 폰에 새 버전이 받아지게 한다
           sed -i "s/__BUILD__/${GITHUB_SHA::12}/" _site/sw.js
           grep -q "${GITHUB_SHA::12}" _site/sw.js

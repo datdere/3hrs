@@ -49,6 +49,12 @@
       <p id="streak"></p>
       <ul id="history"></ul>
     </section>
+
+    <section id="sync" hidden>
+      <h2 class="voice">기기 간 동기화</h2>
+      <p id="sync-text" role="status"></p>
+      <button type="button" id="sync-btn" class="text-btn voice"></button>
+    </section>
   </main>
 
   <dialog id="editor">
@@ -75,11 +81,31 @@
     </form>
   </dialog>
 
+  <dialog id="login">
+    <form id="login-form" method="dialog">
+      <h2>로그인</h2>
+      <label>이메일
+        <input id="login-email" type="email" autocomplete="username" required>
+      </label>
+      <label>비밀번호
+        <input id="login-password" type="password" autocomplete="current-password" required>
+      </label>
+      <p id="login-error" class="error" role="alert" hidden></p>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button type="button" id="login-cancel" class="text-btn">취소</button>
+        <button type="submit" id="login-submit" class="primary">로그인</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" hidden>
     <span id="toast-text"></span>
     <button type="button" id="toast-undo" class="text-btn">되돌리기</button>
   </div>
 
+  <script src="config.js"></script>
   <script src="app.js"></script>
+  <script src="sync.js"></script>
 </body>
 </html>

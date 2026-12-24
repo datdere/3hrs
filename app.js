@@ -6,7 +6,8 @@ const LEGACY_ENTRIES = 'my3hr.entries';
 const LEGACY_TIMER = 'my3hr.timerStart';
 
 // ---------- 저장 ----------
-// data = { version: 1, entries: [{ id, date: 'YYYY-MM-DD', minutes, tagId }] }
+// data = { version: 1, entries: [{ id, date: 'YYYY-MM-DD', minutes, tagId }],
+//          pending: { 아직 클라우드에 안 올린 기록 id: 변경 번호 }, syncUser, syncedAt }
 function readJSON(key) {
   try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch { return null; }
 }
@@ -17,10 +18,10 @@ function newId() { return Date.now().toString(36) + Math.random().toString(36).s
 
 function loadData() {
   const stored = readJSON(STORE_KEY);
-  if (stored && Array.isArray(stored.entries)) return stored;
+  if (stored && Array.isArray(stored.entries)) return { pending: {}, ...stored };
   // 초안(타이머·메모 버전) 데이터 이전: 메모는 버리고 태그 없음으로
   const legacy = readJSON(LEGACY_ENTRIES);
-  const migrated = { version: 1, entries: [] };
+  const migrated = { version: 1, entries: [], pending: {} };
   if (Array.isArray(legacy)) {
     for (const e of legacy) {
       if (e && typeof e.date === 'string' && e.minutes > 0) {
@@ -33,6 +34,13 @@ function loadData() {
 }
 let data = loadData();
 persist();
+// 같은 브라우저의 다른 탭에서 바뀐 내용을 따라간다
+window.addEventListener('storage', ev => { if (ev.key === STORE_KEY) { data = loadData(); render(); } });
+
+// 기록이 바뀌면 부른다: 저장하고, 다시 그리고, 동기화(sync.js)에 알린다
+let onLocalChange = () => {};
+function markPending(id) { data.pending[id] = newId(); }
+function changed(id) { markPending(id); persist(); render(); onLocalChange(); }
 
 // ---------- 날짜 (월요일 시작) ----------
 const pad = n => String(n).padStart(2, '0');
@@ -69,20 +77,20 @@ function isEditableDate(date) {
 function addEntry(date, minutes) {
   const e = { id: newId(), date, minutes, tagId: null };
   data.entries.push(e);
-  persist(); render();
+  changed(e.id);
   return e;
 }
 function updateEntry(id, date, minutes) {
   const e = data.entries.find(x => x.id === id);
   if (!e || !isEditableDate(e.date)) return;
   e.date = date; e.minutes = minutes;
-  persist(); render();
+  changed(id);
 }
 function removeEntry(id) {
   const i = data.entries.findIndex(x => x.id === id);
   if (i < 0) return null;
   const [e] = data.entries.splice(i, 1);
-  persist(); render();
+  changed(id);
   return e;
 }
 
@@ -292,7 +300,7 @@ $('editor-form').onsubmit = ev => {
 $('ed-delete').onclick = () => {
   const e = removeEntry(editingId);
   $('editor').close();
-  if (e) toast('기록을 삭제했어요', () => { data.entries.push(e); persist(); render(); });
+  if (e) toast('기록을 삭제했어요', () => { data.entries.push(e); changed(e.id); });
 };
 
 render();
