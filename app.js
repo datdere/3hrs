@@ -6,7 +6,8 @@ const LEGACY_ENTRIES = 'my3hr.entries';
 const LEGACY_TIMER = 'my3hr.timerStart';
 
 // ---------- 저장 ----------
-// data = { version: 1, entries: [{ id, date: 'YYYY-MM-DD', minutes, tagId }] }
+// data = { version: 1, entries: [{ id, date: 'YYYY-MM-DD', minutes, tagId }],
+//          pending: { 아직 클라우드에 안 올린 기록 id: 변경 번호 }, syncUser, syncedAt }
 function readJSON(key) {
   try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch { return null; }
 }
@@ -17,10 +18,10 @@ function newId() { return Date.now().toString(36) + Math.random().toString(36).s
 
 function loadData() {
   const stored = readJSON(STORE_KEY);
-  if (stored && Array.isArray(stored.entries)) return stored;
+  if (stored && Array.isArray(stored.entries)) return { pending: {}, ...stored };
   // 초안(타이머·메모 버전) 데이터 이전: 메모는 버리고 태그 없음으로
   const legacy = readJSON(LEGACY_ENTRIES);
-  const migrated = { version: 1, entries: [] };
+  const migrated = { version: 1, entries: [], pending: {} };
   if (Array.isArray(legacy)) {
     for (const e of legacy) {
       if (e && typeof e.date === 'string' && e.minutes > 0) {
@@ -33,6 +34,13 @@ function loadData() {
 }
 let data = loadData();
 persist();
+// 같은 브라우저의 다른 탭에서 바뀐 내용을 따라간다
+window.addEventListener('storage', ev => { if (ev.key === STORE_KEY) { data = loadData(); render(); } });
+
+// 기록이 바뀌면 부른다: 저장하고, 다시 그리고, 동기화(sync.js)에 알린다
+let onLocalChange = () => {};
+function markPending(id) { data.pending[id] = newId(); }
+function changed(id) { markPending(id); persist(); render(); onLocalChange(); }
 
 // ---------- 날짜 (월요일 시작) ----------
 const pad = n => String(n).padStart(2, '0');
@@ -69,20 +77,20 @@ function isEditableDate(date) {
 function addEntry(date, minutes) {
   const e = { id: newId(), date, minutes, tagId: null };
   data.entries.push(e);
-  persist(); render();
+  changed(e.id);
   return e;
 }
 function updateEntry(id, date, minutes) {
   const e = data.entries.find(x => x.id === id);
   if (!e || !isEditableDate(e.date)) return;
   e.date = date; e.minutes = minutes;
-  persist(); render();
+  changed(id);
 }
 function removeEntry(id) {
   const i = data.entries.findIndex(x => x.id === id);
   if (i < 0) return null;
   const [e] = data.entries.splice(i, 1);
-  persist(); render();
+  changed(id);
   return e;
 }
 
@@ -100,7 +108,63 @@ function toast(text, undo) {
 function hideToast() { $('toast').hidden = true; undoFn = null; }
 $('toast-undo').onclick = () => { const f = undoFn; hideToast(); if (f) f(); };
 
+// ---------- 햇살 ----------
+// 광선 하나가 5분. 목표(3시간)를 채우면 36개가 모두 켜진다.
+const RAY_MIN = 5;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function svgEl(name, attrs) {
+  const el = document.createElementNS(SVG_NS, name);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  return el;
+}
+// 중심 (cx, cy)에서 deg 방향(12시가 0도, 시계 방향)으로 뻗는 선
+function ray(cx, cy, r1, r2, deg, cls) {
+  const a = deg * Math.PI / 180, x = Math.sin(a), y = -Math.cos(a);
+  return svgEl('line', {
+    x1: (cx + r1 * x).toFixed(2), y1: (cy + r1 * y).toFixed(2),
+    x2: (cx + r2 * x).toFixed(2), y2: (cy + r2 * y).toFixed(2),
+    class: cls,
+  });
+}
+// 흐린 전체 햇살 위에, 채운 만큼 안쪽부터 켜지는 광선을 겹친다
+function makeSun(size, r1, r2) {
+  const count = GOAL_MIN / RAY_MIN, c = size / 2;
+  const svg = svgEl('svg', { viewBox: `0 0 ${size} ${size}`, 'aria-hidden': 'true' });
+  const lit = [];
+  for (let i = 0; i < count; i++) {
+    const deg = i * 360 / count;
+    lit.push(ray(c, c, r1, r2, deg, 'lit'));
+    lit[i].style.strokeDasharray = `${r2 - r1} ${2 * r2}`;
+    svg.append(ray(c, c, r1, r2, deg, 'ghost'), lit[i]);
+  }
+  return { svg, lit, length: r2 - r1, minutes: 0 };
+}
+function setSun(sun, minutes) {
+  // 바뀌는 광선만 차례로 켜지고(꺼지고) 나머지는 가만히 있는다
+  const last = sun.lit.length - 1;
+  const at = m => Math.min(last, Math.floor(m / RAY_MIN));
+  const from = at(sun.minutes);
+  sun.lit.forEach((line, i) => {
+    const part = Math.max(0, Math.min(1, minutes / RAY_MIN - i));
+    line.style.transitionDelay = `${Math.abs(i - from) * 25}ms`;
+    line.style.strokeDashoffset = sun.length * (1 - part);
+    line.style.visibility = part || i < sun.minutes / RAY_MIN ? 'visible' : 'hidden';
+  });
+  sun.minutes = minutes;
+}
+const mainSun = makeSun(320, 68, 158);
+$('sun').prepend(mainSun.svg);
+
 // ---------- 렌더 ----------
+// 목표를 채운 주에는 바탕이 햇빛 색으로 바뀐다 (상태 표시줄 색도 함께)
+function setSunny(on) {
+  const root = document.documentElement;
+  root.classList.toggle('sunny', on);
+  const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => {
+    if (matchMedia(m.media).matches) m.content = bg;
+  });
+}
 function render() {
   const now = new Date();
   const { start, from, to } = thisWeek();
@@ -108,12 +172,15 @@ function render() {
 
   const done = weekMinutes(start);
   const pct = Math.min(100, Math.round((done / GOAL_MIN) * 100));
-  $('bar-fill').style.width = pct + '%';
-  $('bar').setAttribute('aria-valuenow', pct);
-  $('progress-text').textContent = `${fmtMin(done)} / ${fmtMin(GOAL_MIN)}`;
+  setSun(mainSun, done);
+  $('sun').setAttribute('aria-valuenow', pct);
+  $('sun').setAttribute('aria-valuetext', `${fmtMin(GOAL_MIN)} 중 ${fmtMin(done)}`);
+  $('done-text').textContent = fmtMin(done);
+  $('goal-text').textContent = `/ ${fmtMin(GOAL_MIN)}`;
+  setSunny(done >= GOAL_MIN);
 
   if (done >= GOAL_MIN) {
-    $('pace').textContent = '🎉 이번 주 목표 달성! 잘했어요.';
+    $('pace').textContent = '이번 주 목표 달성! 잘했어요.';
   } else {
     const remaining = GOAL_MIN - done;
     const daysLeft = 7 - ((now.getDay() + 6) % 7); // 오늘 포함
@@ -137,13 +204,14 @@ function render() {
     const label = document.createElement('span');
     label.textContent = `${fmtShort(d)}(${DOW[d.getDay()]}) · ${fmtMin(e.minutes)}`;
     const hint = document.createElement('span');
-    hint.className = 'edit';
+    hint.className = 'voice';
     hint.textContent = '수정';
     btn.append(label, hint);
     btn.onclick = () => openEditor(e);
     li.append(btn);
     list.append(li);
   }
+  list.hidden = week.length === 0;
   $('entries-empty').hidden = week.length > 0;
 
   // 지난 8주 (잠금, 보기 전용)
@@ -155,21 +223,33 @@ function render() {
     const m = weekMinutes(ws);
     const ok = m >= GOAL_MIN;
     if (counting) { if (ok) streak++; else counting = false; }
+    const we = addDays(ws, 6);
     const li = document.createElement('li');
-    const a = document.createElement('span');
-    a.className = 'grow';
-    a.textContent = `${fmtShort(ws)} – ${fmtShort(addDays(ws, 6))}`;
-    const b = document.createElement('span');
-    b.textContent = ok ? `✓ ${fmtMin(m)}` : fmtMin(m);
-    if (ok) b.className = 'ok';
-    li.append(a, b);
+    const sun = makeSun(80, 13, 38);
+    setSun(sun, m);
+    const range = document.createElement('span');
+    range.textContent = `${fmtShort(ws)}–${we.getMonth() === ws.getMonth() ? we.getDate() : fmtShort(we)}`;
+    const total = document.createElement('span');
+    total.textContent = ok ? `✓ ${fmtMin(m)}` : fmtMin(m);
+    li.append(sun.svg, range, total);
     hist.append(li);
   }
   $('streak').textContent = streak ? `연속 ${streak}주 달성 중` : '지난주까지 연속 달성 기록이 없어요.';
 }
 
 // ---------- 빠른 입력 ----------
+// 버튼 그림은 이 버튼으로 켜지는 광선 수만큼 떠오른 해
+function makeSunrise(minutes) {
+  const n = minutes / RAY_MIN, step = 360 * RAY_MIN / GOAL_MIN;
+  // 그림이 카드 가운데 오도록, 가장 낮은 광선 끝까지만 높이를 잡는다
+  const low = -Math.cos((n - 1) / 2 * step * Math.PI / 180);
+  const height = 50 + low * (low > 0 ? 48 : 15);
+  const svg = svgEl('svg', { viewBox: `0 0 100 ${height.toFixed(1)}`, 'aria-hidden': 'true' });
+  for (let i = 0; i < n; i++) svg.append(ray(50, 50, 15, 48, (i - (n - 1) / 2) * step, 'lit'));
+  return svg;
+}
 document.querySelectorAll('.quick-btn').forEach(btn => {
+  btn.append(makeSunrise(Number(btn.dataset.min)));
   btn.onclick = () => {
     const minutes = Number(btn.dataset.min);
     const e = addEntry(ymd(new Date()), minutes);
@@ -220,7 +300,7 @@ $('editor-form').onsubmit = ev => {
 $('ed-delete').onclick = () => {
   const e = removeEntry(editingId);
   $('editor').close();
-  if (e) toast('기록을 삭제했어요', () => { data.entries.push(e); persist(); render(); });
+  if (e) toast('기록을 삭제했어요', () => { data.entries.push(e); changed(e.id); });
 };
 
 render();

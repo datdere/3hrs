@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#2f7d5b" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#161716" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#eafede" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101a11" media="(prefers-color-scheme: dark)">
   <meta name="description" content="1주일에 나만의 시간을 3시간 가졌는지 빠르게 기록하고 확인하는 앱">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
@@ -20,36 +20,40 @@
   <main>
     <header>
       <h1>나만의 3시간</h1>
-      <p id="week-label" class="muted"></p>
+      <div id="sun" class="sun" role="progressbar" aria-label="이번 주 나만의 시간" aria-valuemin="0" aria-valuemax="100">
+        <p class="sun-text"><span id="done-text"></span><small id="goal-text"></small></p>
+      </div>
+      <p id="week-label"></p>
+      <p id="pace" class="voice"></p>
     </header>
 
-    <section class="card">
-      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="bar"><div id="bar-fill"></div></div>
-      <p id="progress-text" class="big"></p>
-      <p id="pace" class="muted"></p>
-    </section>
-
-    <section class="card">
-      <h2>방금 가진 나만의 시간</h2>
+    <section>
+      <h2 class="voice">방금 가진 나만의 시간</h2>
       <div class="quick">
         <button type="button" class="quick-btn" data-min="30">30분</button>
         <button type="button" class="quick-btn" data-min="60">1시간</button>
         <button type="button" class="quick-btn" data-min="90">1시간 30분</button>
         <button type="button" class="quick-btn" data-min="120">2시간</button>
       </div>
-      <button type="button" id="custom-btn" class="link-btn">직접 입력</button>
+      <button type="button" id="custom-btn" class="text-btn voice">직접 입력</button>
     </section>
 
-    <section class="card">
-      <h2>이번 주 기록</h2>
-      <ul id="entries"></ul>
-      <p id="entries-empty" class="muted">아직 기록이 없어요.</p>
+    <section>
+      <h2 class="voice">이번 주 기록</h2>
+      <ul id="entries" class="card"></ul>
+      <p id="entries-empty">아직 기록이 없어요.</p>
     </section>
 
-    <section class="card">
-      <h2>지난 주들</h2>
-      <p id="streak" class="muted"></p>
+    <section>
+      <h2 class="voice">지난 주들</h2>
+      <p id="streak"></p>
       <ul id="history"></ul>
+    </section>
+
+    <section id="sync" hidden>
+      <h2 class="voice">기기 간 동기화</h2>
+      <p id="sync-text" role="status"></p>
+      <button type="button" id="sync-btn" class="text-btn voice"></button>
     </section>
   </main>
 
@@ -69,19 +73,39 @@
       </div>
       <p id="ed-error" class="error" hidden></p>
       <div class="actions">
-        <button type="button" id="ed-delete" class="danger-btn">삭제</button>
+        <button type="button" id="ed-delete" class="text-btn danger">삭제</button>
         <span class="spacer"></span>
-        <button type="button" id="ed-cancel">취소</button>
+        <button type="button" id="ed-cancel" class="text-btn">취소</button>
         <button type="submit" class="primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="login">
+    <form id="login-form" method="dialog">
+      <h2>로그인</h2>
+      <label>이메일
+        <input id="login-email" type="email" autocomplete="username" required>
+      </label>
+      <label>비밀번호
+        <input id="login-password" type="password" autocomplete="current-password" required>
+      </label>
+      <p id="login-error" class="error" role="alert" hidden></p>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button type="button" id="login-cancel" class="text-btn">취소</button>
+        <button type="submit" id="login-submit" class="primary">로그인</button>
       </div>
     </form>
   </dialog>
 
   <div id="toast" class="toast" hidden>
     <span id="toast-text"></span>
-    <button type="button" id="toast-undo">되돌리기</button>
+    <button type="button" id="toast-undo" class="text-btn">되돌리기</button>
   </div>
 
+  <script src="config.js"></script>
   <script src="app.js"></script>
+  <script src="sync.js"></script>
 </body>
 </html>
