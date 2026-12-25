@@ -1,4 +1,4 @@
--- 나만의 3시간: 기록 표. Supabase 대시보드 → SQL Editor에 붙여 넣고 한 번 실행한다.
+-- 나를 위한 3시간: 기록 표. Supabase 대시보드 → SQL Editor에 붙여 넣고 한 번 실행한다.
 create table public.entries (
   user_id    uuid        not null default auth.uid() references auth.users (id) on delete cascade,
   id         text        not null,

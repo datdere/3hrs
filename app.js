@@ -351,7 +351,6 @@ function entryLabel(e) {
   return label;
 }
 function render() {
-  const now = new Date();
   const { start, from, to } = thisWeek();
   $('week-label').textContent = `이번 주 ${fmtShort(start)}(월) – ${fmtShort(addDays(start, 6))}(일)`;
 
@@ -365,16 +364,8 @@ function render() {
   $('sun').setAttribute('aria-valuetext', `${fmtMin(GOAL_MIN)} 중 ${fmtMin(done)}`);
   setSunny(done >= GOAL_MIN);
 
-  if (done >= GOAL_MIN) {
-    $('pace').textContent = '이번 주 목표 달성! 잘했어요.';
-  } else {
-    const remaining = GOAL_MIN - done;
-    const daysLeft = 7 - ((now.getDay() + 6) % 7); // 오늘 포함
-    const perDay = Math.ceil(remaining / daysLeft / 5) * 5;
-    $('pace').textContent = daysLeft === 1
-      ? `${fmtMin(remaining)} 남음, 오늘이 이번 주 마지막 날이에요`
-      : `${fmtMin(remaining)} 남음, ${daysLeft}일 동안 하루 ${fmtMin(perDay)}씩`;
-  }
+  $('goal-hours').textContent = GOAL_MIN / 60;
+  $('cheer').hidden = done < GOAL_MIN;
 
   // 이번 주 기록
   const week = data.entries.filter(e => inRange(e, from, to))

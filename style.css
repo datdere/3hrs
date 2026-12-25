@@ -47,7 +47,7 @@ line { stroke: var(--ink); stroke-width: 1.1; }
   align-items: center; justify-content: center; pointer-events: none; line-height: 1.35; letter-spacing: 0; }
 .sun-text span { font-size: 20px; font-size: 6.6cqw; }
 .sun-text small { max-width: 36%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-size: max(13px, 4.4cqw); }
-#pace { margin-top: 6px; }
+#cheer { margin-top: 6px; }
 
 button, input, textarea { font: inherit; letter-spacing: inherit; color: inherit; }
 input, textarea { caret-color: var(--ink); }
