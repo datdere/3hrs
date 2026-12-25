@@ -129,9 +129,9 @@ fieldset .chip { padding: 0 14px; }
 #ed-days { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 #ed-days .chip:disabled { background: none; opacity: .35; cursor: auto; }
 #cat-chips .chip, #ed-days .chip { min-height: 60px; padding: 0; line-height: 1.35; }
-#cat-chips .chip { min-height: 88px; border-radius: 28px; }
+#cat-chips .chip { min-height: 72px; border-radius: 28px; }
 #cat-chips .doodle { width: 26px; margin: 0 auto 4px; }
-#cat-chips small, #ed-days small { display: block; font-size: 13px; letter-spacing: 0; }
+#ed-days small { display: block; font-size: 13px; letter-spacing: 0; }
 
 /* 눈금자 */
 #ed-time { display: block; font-size: 28px; line-height: 1.3; }

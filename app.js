@@ -47,13 +47,13 @@ function changed(id) { markPending(id); persist(); render(); onLocalChange(); }
 // 분류(왜)와 활동(무엇)은 따로 고른다. 기록에는 tagId = '분류 id:활동 이름'으로 남긴다 (둘 다 없으면 null).
 // 분류 이름은 여기서만 바꾸면 된다. id는 저장된 기록이 쓰므로 바꾸지 않는다.
 const CATEGORIES = [
-  { id: 'body', name: 'Body', hint: '몸',
+  { id: 'body', name: 'Body',
     doodle: 'M2 27c6 4 13-1 15-9 2-9-8-10-8-1 0 10 12 12 17 3 4-8-4-13-6-5-2 9 8 15 18 8' },
-  { id: 'mind', name: 'Mind', hint: '마음',
+  { id: 'mind', name: 'Mind',
     doodle: 'M19 22c0-4 6-4 7 0 1 6-8 8-12 3-5-7 2-15 10-14 9 1 13 11 8 18-6 7-18 6-23-2C4 18 8 7 18 4c4-1 8-1 11 1' },
-  { id: 'joy', name: 'Joy', hint: '즐거움',
+  { id: 'joy', name: 'Joy',
     doodle: 'M17.3 15.2C8.6 -1.5 35.7 3.1 23.8 16.0C37.1 3.1 41.5 31.9 24.8 22.8C41.5 33.1 17.6 43.4 19.3 25.5C16.7 43.0 -1.2 24.4 14.6 21.0C-4.9 24.1 6.9 -2.5 17.3 15.2' },
-  { id: 'craft', name: 'Craft', hint: '성장',
+  { id: 'craft', name: 'Craft',
     doodle: 'M20 38c2-7-1-12 0-19M20 24C11 25 5 20 4 11c10-1 16 4 16 13M20 19c-1-8 5-14 15-14 0 10-6 15-15 14' },
 ];
 const DEFAULT_ACTIVITIES = ['독서', '운동', '산책', '명상', '공부', '휴식'];
@@ -565,10 +565,7 @@ function renderPicker() {
       pick.catTouched = true;
       renderPicker();
     });
-    const hint = document.createElement('small');
-    hint.textContent = c.hint;
     b.prepend(doodle(c.id));
-    b.append(hint);
     return b;
   }));
 }
